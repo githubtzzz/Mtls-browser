@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(CertificateStore.self) private var store
     @Environment(CertificatePromptCenter.self) private var prompts
     @Environment(ImportCoordinator.self) private var importer
+    @Environment(PurchaseManager.self) private var purchases
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var overlay = OverlayWindow()
@@ -39,6 +40,7 @@ struct RootView: View {
             .onChange(of: appLock.isLocked) { _, _ in updateOverlay() }
             .onChange(of: prompts.current?.id) { _, _ in presentCertificatePrompt() }
             .onChange(of: importer.pending?.id) { _, _ in presentImport() }
+            .onChange(of: importer.paywall) { _, _ in presentPaywall() }
             .onChange(of: importer.resultMessage) { _, message in
                 guard let message else { return }
                 Task {
@@ -69,6 +71,20 @@ struct RootView: View {
         controller = ModalPresenter.present(picker, modal: true)
         if controller == nil {
             prompts.resolve(.cancel)
+        }
+    }
+
+    private func presentPaywall() {
+        guard let reason = importer.paywall else { return }
+        var controller: UIViewController?
+        let paywall = PaywallView(reason: reason) {
+            controller?.dismiss(animated: true)
+            importer.paywall = nil
+        }
+        .environment(purchases)
+        controller = ModalPresenter.present(paywall, modal: true, largeOnly: true)
+        if controller == nil {
+            importer.paywall = nil
         }
     }
 

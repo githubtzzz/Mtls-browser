@@ -14,6 +14,7 @@ final class AppEnvironment {
     let settings: BrowserSettings
     let browser: BrowserModel
     let importer: ImportCoordinator
+    let purchases: PurchaseManager
 
     init(uiTesting: Bool = false) {
         let inMemory = uiTesting
@@ -26,7 +27,11 @@ final class AppEnvironment {
         settings = BrowserSettings()
         browser = BrowserModel(authHandler: authHandler, downloads: downloads, settings: settings,
                                context: container.mainContext)
-        importer = ImportCoordinator(store: store)
+        // UI tests never talk to StoreKit; "-uiTestingPro" shows the Pro state.
+        purchases = uiTesting
+            ? PurchaseManager(forcedPro: ProcessInfo.processInfo.arguments.contains("-uiTestingPro"))
+            : PurchaseManager()
+        importer = ImportCoordinator(store: store, purchases: purchases)
         downloads.onImportableDownload = { [weak importer] url in
             importer?.handle(url: url)
         }

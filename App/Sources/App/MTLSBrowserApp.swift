@@ -17,6 +17,7 @@ struct MTLSBrowserApp: App {
                 .environment(environment.settings)
                 .environment(environment.browser)
                 .environment(environment.importer)
+                .environment(environment.purchases)
                 .modelContainer(environment.container)
         }
         .commands {

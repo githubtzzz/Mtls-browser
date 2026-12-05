@@ -6,12 +6,13 @@ import UIKit
 @MainActor
 enum ModalPresenter {
     @discardableResult
-    static func present<Content: View>(_ content: Content, modal: Bool = true) -> UIViewController? {
+    static func present<Content: View>(_ content: Content, modal: Bool = true,
+                                       largeOnly: Bool = false) -> UIViewController? {
         guard let presenter = DialogPresenter.topViewController() else { return nil }
         let host = UIHostingController(rootView: content)
         host.isModalInPresentation = modal
         if let sheet = host.sheetPresentationController {
-            sheet.detents = [.medium(), .large()]
+            sheet.detents = largeOnly ? [.large()] : [.medium(), .large()]
             sheet.prefersGrabberVisible = true
         }
         presenter.present(host, animated: true)

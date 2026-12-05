@@ -1,0 +1,39 @@
+{
+  "identifier" : "5E1A7C2B",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "14.99",
+      "familyShareable" : true,
+      "internalID" : "6739104201",
+      "localizations" : [
+        {
+          "description" : "Unlimited client certificates and CAs. One-time purchase.",
+          "displayName" : "Pro",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Unbegrenzt Client-Zertifikate und CAs. Einmalkauf.",
+          "displayName" : "Pro",
+          "locale" : "de"
+        }
+      ],
+      "productID" : "de.example.mtlsbrowser.pro",
+      "referenceName" : "Pro",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_locale" : "de",
+    "_storefront" : "DEU"
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

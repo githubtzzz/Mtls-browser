@@ -111,6 +111,16 @@
         }
       }
     },
+    "Buy for %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für %@ kaufen"
+          }
+        }
+      }
+    },
     "CA Certificate (.pem/.cer/.crt)": {
       "localizations": {
         "de": {
@@ -127,6 +137,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "CA-Zertifikat"
+          }
+        }
+      }
+    },
+    "Can be shared via Family Sharing.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lässt sich über die Familienfreigabe teilen."
           }
         }
       }
@@ -311,6 +331,16 @@
         }
       }
     },
+    "Client certificates": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Client-Zertifikate"
+          }
+        }
+      }
+    },
     "Close All": {
       "localizations": {
         "de": {
@@ -377,6 +407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ohne Zertifikat fortfahren"
+          }
+        }
+      }
+    },
+    "Custom CAs": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigene CAs"
           }
         }
       }
@@ -521,6 +561,16 @@
         }
       }
     },
+    "For everyone who works with more than one certificate.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für alle, die mit mehr als einem Zertifikat arbeiten."
+          }
+        }
+      }
+    },
     "Forget all remembered certificate choices?": {
       "localizations": {
         "de": {
@@ -547,6 +597,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vor"
+          }
+        }
+      }
+    },
+    "Free version: %lld of %lld used.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gratis-Version: %lld von %lld genutzt."
+          }
+        }
+      }
+    },
+    "Future Pro features included at no extra cost": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Künftige Pro-Funktionen ohne Aufpreis inklusive"
           }
         }
       }
@@ -791,6 +861,16 @@
         }
       }
     },
+    "No Pro purchase was found for this Apple Account.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für diesen Apple Account wurde kein Pro-Kauf gefunden."
+          }
+        }
+      }
+    },
     "No additional CAs. System CAs are always trusted.": {
       "localizations": {
         "de": {
@@ -841,6 +921,16 @@
         }
       }
     },
+    "Not Now": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt nicht"
+          }
+        }
+      }
+    },
     "Not allowed": {
       "localizations": {
         "de": {
@@ -887,6 +977,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "One-time purchase. No subscription.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einmalkauf. Kein Abo."
           }
         }
       }
@@ -947,6 +1047,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datenschutz"
+          }
+        }
+      }
+    },
+    "Pro": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro"
+          }
+        }
+      }
+    },
+    "Pro is active": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro ist aktiv"
+          }
+        }
+      }
+    },
+    "Pro is active. Thank you!": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro ist aktiv. Danke!"
+          }
+        }
+      }
+    },
+    "Pro was restored.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro wurde wiederhergestellt."
           }
         }
       }
@@ -1051,12 +1191,32 @@
         }
       }
     },
+    "Restore Purchases": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Käufe wiederherstellen"
+          }
+        }
+      }
+    },
     "Restore tabs on launch": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Tabs beim Start wiederherstellen"
+          }
+        }
+      }
+    },
+    "Restoring was cancelled.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellen abgebrochen."
           }
         }
       }
@@ -1261,6 +1421,16 @@
         }
       }
     },
+    "The App Store is not reachable right now. Please try again later.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der App Store ist gerade nicht erreichbar. Bitte versuche es später erneut."
+          }
+        }
+      }
+    },
     "The file could not be read (error %lld). If it was created with OpenSSL 3, try exporting it with the -legacy option.": {
       "localizations": {
         "de": {
@@ -1291,6 +1461,26 @@
         }
       }
     },
+    "The free version holds one client certificate. Pro removes the limit.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Gratis-Version verwaltet ein Client-Zertifikat. Mit Pro entfällt die Grenze."
+          }
+        }
+      }
+    },
+    "The free version holds one custom CA. Pro removes the limit.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Gratis-Version verwaltet eine eigene CA. Mit Pro entfällt die Grenze."
+          }
+        }
+      }
+    },
     "The password is incorrect.": {
       "localizations": {
         "de": {
@@ -1307,6 +1497,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der private Schlüssel wird nur im Schlüsselbund dieser App auf diesem Gerät gespeichert."
+          }
+        }
+      }
+    },
+    "The purchase could not be verified.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kauf konnte nicht bestätigt werden."
+          }
+        }
+      }
+    },
+    "The purchase is waiting for approval. Pro unlocks automatically once it is approved.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kauf wartet auf Freigabe. Pro wird automatisch freigeschaltet, sobald er bestätigt ist."
           }
         }
       }
@@ -1431,6 +1641,36 @@
         }
       }
     },
+    "Unlimited client certificates": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unbegrenzt Client-Zertifikate"
+          }
+        }
+      }
+    },
+    "Unlimited custom CAs": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unbegrenzt eigene CAs"
+          }
+        }
+      }
+    },
+    "Unlock Pro": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro freischalten"
+          }
+        }
+      }
+    },
     "Unlock to access your client certificates.": {
       "localizations": {
         "de": {
@@ -1447,6 +1687,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mit %@ entsperren"
+          }
+        }
+      }
+    },
+    "Upgrade to Pro": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf Pro upgraden"
           }
         }
       }

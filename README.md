@@ -10,6 +10,7 @@ iOS-Browser mit **eigenem Speicher für Client-Zertifikate (mTLS)** – unabhän
 - Browser: Tabs, Lesezeichen, Verlauf (90 Tage), Downloads (mit mTLS), Teilen
 - **iPhone und iPad.** Auf dem iPad gibt es eine Leiste oben im Safari-Stil mit Tab-Leiste, Querformat, Split View und Stage Manager sowie Tastaturkürzel: ⌘T, ⌘W, ⌘L, ⌘R, ⌘[ / ⌘], ⌃Tab. Halte ⌘ gedrückt, um die Übersicht zu sehen.
 - Deutsch und Englisch, ab iOS 17
+- **Gratis mit Pro-Einmalkauf** (kein Abo): Die Gratis-Version verwaltet ein Client-Zertifikat und eine eigene CA, Pro hebt die Grenzen auf
 
 ## Projekt aufsetzen (Mac)
 
@@ -54,10 +55,20 @@ python3 tools/mtls-test-server.py --dir tools/out --port 8443
 | Speicher (Schlüsselbund + SwiftData-Metadaten, Host-Zuordnungen, CAs) | `CertificateStore.swift`, `Persistence/Models.swift` |
 | TLS-Challenges (Client-Zertifikat, Server-Vertrauen) | `AuthenticationHandler.swift`, `CertificatePromptCenter.swift` |
 | App-Sperre | `AppLock.swift` |
+| Pro-Kauf (StoreKit 2), Gratis-Grenzen | `Store/PurchaseManager.swift`, `Store/FreeTierPolicy.swift`, `Views/PaywallView.swift` |
 | Browser (WKWebView pro Tab, Downloads) | `Browser/*` |
 | Oberfläche (SwiftUI) | `Views/*` |
 
 WebKit fragt für jede neue TLS-Verbindung (Hauptseite, Sub-Resources, XHR, Downloads) über `webView(_:respondTo:)` bzw. `download(_:didReceive:)` nach. Der `AuthenticationHandler` antwortet mit einer `URLCredential(identity:certificates:persistence: .none)`. Gleichzeitige Anfragen für denselben Host werden zu **einer** Abfrage zusammengefasst.
+
+## Pro-Kauf (In-App-Kauf)
+
+- Ein einziges Produkt vom Typ **Nicht verbrauchbar** (Non-Consumable), Produkt-ID `<Bundle-ID>.pro` (Einstellung `PRO_PRODUCT_ID` in `Config/Base.xcconfig`, landet als `MTLSProProductID` in der Info.plist).
+- Die Gratis-Grenzen greifen nur beim **Hinzufügen**. Was bereits importiert ist, funktioniert weiter, auch nach einer Erstattung.
+- **Lokal testen ohne App Store Connect:** Das Schema nutzt beim Ausführen `Config/Products.storekit`. Käufe laufen dann gegen Xcodes lokalen StoreKit-Test (Debug → StoreKit → Manage Transactions zum Erstatten oder Zurücksetzen). Ändert sich die Bundle-ID, muss die `productID` in `Products.storekit` mitgeändert werden.
+- Die Unit-Tests prüfen Kauf und Erstattung mit `SKTestSession`.
+- In UI-Tests spricht die App nicht mit StoreKit; mit dem Startargument `-uiTestingPro` erscheint sie als Pro.
+- **App Store Connect:** In-App-Kauf mit derselben ID anlegen (Preis z. B. 14,99 €, Familienfreigabe an), Screenshot der Bezahlseite für die Prüfung hochladen und den Kauf zusammen mit der ersten App-Version einreichen. Für Tests auf dem Gerät per TestFlight genügt ein Sandbox-Account.
 
 ## Bekannte Einschränkungen
 

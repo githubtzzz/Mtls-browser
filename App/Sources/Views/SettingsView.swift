@@ -7,8 +7,10 @@ struct SettingsView: View {
     @Environment(BrowserModel.self) private var browser
     @Environment(CertificateStore.self) private var store
     @Environment(AuthenticationHandler.self) private var auth
+    @Environment(PurchaseManager.self) private var purchases
 
     @State private var confirmClearData = false
+    @State private var showPaywall = false
     @State private var confirmClearHistory = false
     @State private var info: String?
 
@@ -18,6 +20,27 @@ struct SettingsView: View {
 
         NavigationStack {
             Form {
+                Section {
+                    if purchases.isPro {
+                        Label("Pro is active", systemImage: "checkmark.seal.fill")
+                    } else {
+                        Button {
+                            showPaywall = true
+                        } label: {
+                            LabeledContent("Upgrade to Pro", value: purchases.product?.displayPrice ?? "")
+                        }
+                        LabeledContent("Client certificates", value: "\(store.identities.count) / \(ProLimit.clientCertificates.freeAllowance)")
+                        LabeledContent("Custom CAs", value: "\(store.trustAnchors.count) / \(ProLimit.trustAnchors.freeAllowance)")
+                    }
+                    Button("Restore Purchases") {
+                        Task { info = await purchases.restore() }
+                    }
+                } header: {
+                    Text("Pro")
+                } footer: {
+                    Text("One-time purchase. No subscription.")
+                }
+
                 Section("Browser") {
                     Picker("Search engine", selection: $settings.searchEngine) {
                         ForEach(SearchEngine.allCases) { engine in
@@ -59,6 +82,10 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .sheet(isPresented: $showPaywall) {
+                PaywallView(reason: nil) { showPaywall = false }
+                    .environment(purchases)
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

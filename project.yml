@@ -38,6 +38,7 @@ targets:
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        MTLSProProductID: $(PRO_PRODUCT_ID)
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, de]
         UILaunchScreen: {}
@@ -73,6 +74,8 @@ targets:
       - path: Tests/Unit
       - path: Tests/Fixtures
         buildPhase: resources
+      - path: Config/Products.storekit
+        buildPhase: resources
     dependencies:
       - target: MTLSBrowser
     settings:
@@ -104,6 +107,7 @@ schemes:
         MTLSBrowserUITests: [test]
     run:
       config: Debug
+      storeKitConfiguration: Config/Products.storekit
     test:
       config: Debug
       gatherCoverageData: true

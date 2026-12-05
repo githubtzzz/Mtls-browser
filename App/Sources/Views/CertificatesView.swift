@@ -5,6 +5,7 @@ struct CertificatesView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(CertificateStore.self) private var store
     @Environment(ImportCoordinator.self) private var importer
+    @Environment(PurchaseManager.self) private var purchases
 
     @State private var importKind: ImportFileKind?
 
@@ -26,7 +27,12 @@ struct CertificatesView: View {
                 } header: {
                     Text("Client Certificates")
                 } footer: {
-                    Text("Stored in this app's keychain on this device only. They are not synced or shared with other apps.")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Stored in this app's keychain on this device only. They are not synced or shared with other apps.")
+                        if !purchases.isPro {
+                            Text("Free version: \(store.identities.count) of \(ProLimit.clientCertificates.freeAllowance) used.")
+                        }
+                    }
                 }
 
                 Section {
@@ -48,7 +54,12 @@ struct CertificatesView: View {
                 } header: {
                     Text("Trusted CAs")
                 } footer: {
-                    Text("Server certificates issued by these CAs are trusted in this app, in addition to the system CAs.")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Server certificates issued by these CAs are trusted in this app, in addition to the system CAs.")
+                        if !purchases.isPro {
+                            Text("Free version: \(store.trustAnchors.count) of \(ProLimit.trustAnchors.freeAllowance) used.")
+                        }
+                    }
                 }
 
                 if let error = store.lastError {
@@ -65,10 +76,14 @@ struct CertificatesView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button { importKind = .pkcs12 } label: {
+                        Button {
+                            if importer.requestCapacity(for: .clientCertificates) { importKind = .pkcs12 }
+                        } label: {
                             Label("Client Certificate (.p12/.pfx)", systemImage: "person.badge.key")
                         }
-                        Button { importKind = .certificate } label: {
+                        Button {
+                            if importer.requestCapacity(for: .trustAnchors) { importKind = .certificate }
+                        } label: {
                             Label("CA Certificate (.pem/.cer/.crt)", systemImage: "checkmark.seal")
                         }
                     } label: {
