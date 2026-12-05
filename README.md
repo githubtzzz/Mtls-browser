@@ -64,7 +64,7 @@ WebKit fragt für jede neue TLS-Verbindung (Hauptseite, Sub-Resources, XHR, Down
 ## Pro-Kauf und Testphase (In-App-Käufe)
 
 - **Pro:** Typ **Nicht verbrauchbar** (Non-Consumable), Produkt-ID `<Bundle-ID>.pro` (`PRO_PRODUCT_ID` in `Config/Base.xcconfig`, in der Info.plist als `MTLSProProductID`).
-- **Testphase:** zweiter Nicht-verbrauchbarer Kauf zum Preis **0**, Produkt-ID `<Bundle-ID>.trial7` (`TRIAL_PRODUCT_ID`). Apple schreibt den Namen „7-Day Trial“ vor (deutsch „7 Tage testen“, Richtlinie 3.1.1). Die 7 Tage zählen ab dem Kaufdatum der Transaktion. Damit hängt der Test an der Apple-ID und startet nach einer Neuinstallation nicht neu. Vor dem Start nennt die Bezahlseite Dauer, Folgen und Preis.
+- **Testphase:** zweiter Nicht-verbrauchbarer Kauf zum Preis **0**, Produkt-ID `<Bundle-ID>.trial7` (`TRIAL_PRODUCT_ID`). Apple schreibt den Namen „7-Day Trial“ vor (deutsch „7 Tage testen“, Richtlinie 3.1.1). Die 7 Tage zählen ab dem Kaufdatum der Transaktion. Damit hängt der Test an der Apple-ID und startet nach einer Neuinstallation nicht neu. Vor dem Start nennt die Bezahlseite Dauer, Folgen und Preis. Nach dem Start fragt die App, ob sie Mitteilungen senden darf, und erinnert dann einen Tag vor Testende.
 - **Ohne Pro** (nie gekauft, Test abgelaufen oder erstattet) gilt:
   - Hinzufügen ist auf ein Client-Zertifikat und eine eigene CA begrenzt.
   - Verwendet werden nur **ein** Zertifikat und **eine** CA: standardmäßig die ältesten, sonst die in der Detailansicht gewählten.

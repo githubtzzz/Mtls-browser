@@ -31,6 +31,9 @@ final class AppEnvironment {
         purchases = uiTesting
             ? PurchaseManager(forcedPro: ProcessInfo.processInfo.arguments.contains("-uiTestingPro"))
             : PurchaseManager()
+        if !uiTesting {
+            purchases.reminder = TrialReminder()
+        }
         importer = ImportCoordinator(store: store, purchases: purchases)
         store.isUnlimited = purchases.isPro
         purchases.onProChange = { [weak store] isPro in

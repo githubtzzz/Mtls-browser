@@ -35,6 +35,8 @@ final class PurchaseManager {
 
     /// Called whenever `isPro` changes (used to lock/unlock certificates).
     @ObservationIgnored var onProChange: ((Bool) -> Void)?
+    /// Reminder before the trial ends; nil in tests.
+    @ObservationIgnored var reminder: TrialReminder?
 
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
     @ObservationIgnored private var expiryTask: Task<Void, Never>?
@@ -174,6 +176,7 @@ final class PurchaseManager {
         defaults.set(purchased, forKey: Self.purchasedKey)
         defaults.set(trialStart, forKey: Self.trialKey)
         updateState()
+        await reminder?.update(trialStartedAt: trialStartedAt, isTrialActive: isTrialActive)
     }
 
     func purchase() async -> PurchaseOutcome {
@@ -181,7 +184,12 @@ final class PurchaseManager {
     }
 
     func startTrial() async -> PurchaseOutcome {
-        await buy { $0.trialProduct }
+        let outcome = await buy { $0.trialProduct }
+        if outcome == .purchased, let reminder {
+            await reminder.requestPermission()
+            await reminder.update(trialStartedAt: trialStartedAt, isTrialActive: isTrialActive)
+        }
+        return outcome
     }
 
     private func buy(_ pick: (PurchaseManager) -> Product?) async -> PurchaseOutcome {

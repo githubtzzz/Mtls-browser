@@ -111,6 +111,16 @@
         }
       }
     },
+    "Buy Pro once to keep using all your certificates. Otherwise only one client certificate and one CA stay active.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaufe Pro einmalig, um alle deine Zertifikate weiter zu nutzen. Sonst bleiben nur ein Client-Zertifikat und eine CA aktiv."
+          }
+        }
+      }
+    },
     "Buy for %@": {
       "localizations": {
         "de": {
@@ -1907,6 +1917,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ja"
+          }
+        }
+      }
+    },
+    "Your Pro trial ends tomorrow": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Pro-Test endet morgen"
           }
         }
       }

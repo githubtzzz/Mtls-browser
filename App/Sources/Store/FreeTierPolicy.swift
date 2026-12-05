@@ -37,6 +37,12 @@ enum FreeTierPolicy {
         return max(1, Int((seconds / 86_400).rounded(.up)))
     }
 
+    /// When to remind the user: one day before the end, or nil if that moment has passed.
+    static func reminderDate(startedAt start: Date, now: Date = Date()) -> Date? {
+        let date = trialEnd(startedAt: start).addingTimeInterval(-86_400)
+        return date > now ? date : nil
+    }
+
     // MARK: Locking
 
     /// Without Pro only one item of a kind is used: the one the user picked, otherwise the oldest.

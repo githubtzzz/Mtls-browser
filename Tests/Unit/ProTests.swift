@@ -25,6 +25,13 @@ final class FreeTierPolicyTests: XCTestCase {
         XCTAssertFalse(FreeTierPolicy.isTrialActive(startedAt: start, now: start - day))
     }
 
+    func testReminderOneDayBeforeTrialEnds() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let day: TimeInterval = 86_400
+        XCTAssertEqual(FreeTierPolicy.reminderDate(startedAt: start, now: start), start + 6 * day)
+        XCTAssertNil(FreeTierPolicy.reminderDate(startedAt: start, now: start + 6.5 * day))
+    }
+
     func testFreeChoicePrefersUserPickThenOldest() {
         let old = Date(timeIntervalSince1970: 1_000)
         let new = Date(timeIntervalSince1970: 2_000)

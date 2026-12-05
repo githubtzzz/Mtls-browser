@@ -160,6 +160,8 @@ DE = {
 "Yes": "Ja",
 "mTLS Browser": "mTLS Browser",
 "Buy for %@": "Für %@ kaufen",
+"Buy Pro once to keep using all your certificates. Otherwise only one client certificate and one CA stay active.": "Kaufe Pro einmalig, um alle deine Zertifikate weiter zu nutzen. Sonst bleiben nur ein Client-Zertifikat und eine CA aktiv.",
+"Your Pro trial ends tomorrow": "Dein Pro-Test endet morgen",
 "Free for 7 days, no automatic charge. After the trial, Pro features end unless you buy Pro once for %@. Additional certificates and CAs are kept but locked.": "7 Tage kostenlos, keine automatische Abbuchung. Danach enden die Pro-Funktionen, außer du kaufst Pro einmalig für %@. Zusätzliche Zertifikate und CAs bleiben gespeichert, werden aber gesperrt.",
 "Locked": "Gesperrt",
 "Pro is not active. Only one client certificate and one custom CA are used. The others stay stored and are unlocked again with Pro.": "Pro ist nicht aktiv. Es werden nur ein Client-Zertifikat und eine eigene CA verwendet. Die übrigen bleiben gespeichert und werden mit Pro wieder freigeschaltet.",
