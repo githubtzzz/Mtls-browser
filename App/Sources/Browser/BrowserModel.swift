@@ -12,6 +12,8 @@ final class BrowserModel {
 
     private(set) var tabs: [BrowserTab] = []
     var selectedTabID: UUID?
+    /// Incremented to move keyboard focus into the address bar (⌘L, ⌘T).
+    var addressFocusRequest = 0
 
     let authHandler: AuthenticationHandler
     let downloads: DownloadManager
@@ -72,6 +74,28 @@ final class BrowserModel {
         } else if selectedTabID == tab.id {
             selectedTabID = tabs[min(index, tabs.count - 1)].id
         }
+    }
+
+    /// ⌘T: new empty tab with focus in the address bar.
+    func newTabFromKeyboard() {
+        newTab()
+        focusAddressBar()
+    }
+
+    func focusAddressBar() {
+        addressFocusRequest += 1
+    }
+
+    func closeSelectedTab() {
+        if let tab = selectedTab { close(tab) }
+    }
+
+    /// ⌃Tab / ⌃⇧Tab
+    func selectAdjacentTab(offset: Int) {
+        guard let current = selectedTab, let index = tabs.firstIndex(where: { $0.id == current.id }),
+              !tabs.isEmpty else { return }
+        let next = (index + offset + tabs.count) % tabs.count
+        selectedTabID = tabs[next].id
     }
 
     func closeAllTabs() {

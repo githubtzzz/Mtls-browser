@@ -23,7 +23,7 @@ struct DownloadsView: View {
                 }
                 Section {
                 } footer: {
-                    Text("Downloaded files are also available in the Files app under “On My iPhone” → “mTLS Browser” → “Downloads”.")
+                    Text("Downloaded files are also available in the Files app under “On My iPhone/iPad” → “mTLS Browser” → “Downloads”.")
                 }
             }
             .navigationTitle("Downloads")

@@ -8,6 +8,7 @@ iOS-Browser mit **eigenem Speicher für Client-Zertifikate (mTLS)** – unabhän
 - **Eigene Server-CAs** (interne PKI): gelten zusätzlich zu den System-CAs, nur in dieser App
 - **App-Sperre** mit Face ID/Code; solange die App gesperrt ist, wird kein Schlüssel verwendet. Im App-Umschalter wird der Inhalt abgedeckt
 - Browser: Tabs, Lesezeichen, Verlauf (90 Tage), Downloads (mit mTLS), Teilen
+- **iPhone und iPad.** Auf dem iPad gibt es eine Leiste oben im Safari-Stil mit Tab-Leiste, Querformat, Split View und Stage Manager sowie Tastaturkürzel: ⌘T, ⌘W, ⌘L, ⌘R, ⌘[ / ⌘], ⌃Tab. Halte ⌘ gedrückt, um die Übersicht zu sehen.
 - Deutsch und Englisch, ab iOS 17
 
 ## Projekt aufsetzen (Mac)
@@ -27,6 +28,10 @@ open MTLSBrowser.xcodeproj
 
 **Unit-Tests:** In Xcode mit ⌘U oder automatisch per GitHub Actions bei jedem Push (`.github/workflows/ci.yml`).
 Die Test-Zertifikate liegen in `Tests/Fixtures` und werden von `tools/make-test-certs.sh` erzeugt.
+
+**Screenshots:** Ein UI-Test (`Tests/UI/ScreenshotTests.swift`) erstellt auf iPhone- und iPad-Simulator Screenshots der Hauptansichten. Die CI lädt sie als Artefakt `screenshots` hoch.
+
+**Übersetzungen:** `python3 tools/l10n/gen_catalog.py` liest alle UI-Texte aus dem Code und erzeugt `Localizable.xcstrings`. Die deutschen Texte stehen im Skript. Alternativ lassen sie sich direkt im String Catalog in Xcode pflegen.
 
 **Ende-zu-Ende mit eigenem mTLS-Server** (Mac und iPhone im selben WLAN):
 

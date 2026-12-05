@@ -81,12 +81,27 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: de.example.mtlsbrowser.tests
         CODE_SIGN_STYLE: Automatic
 
+  MTLSBrowserUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/UI
+    dependencies:
+      - target: MTLSBrowser
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: de.example.mtlsbrowser.uitests
+        CODE_SIGN_STYLE: Automatic
+        TEST_TARGET_NAME: MTLSBrowser
+
 schemes:
   MTLSBrowser:
     build:
       targets:
         MTLSBrowser: all
         MTLSBrowserTests: [test]
+        MTLSBrowserUITests: [test]
     run:
       config: Debug
     test:
@@ -94,5 +109,6 @@ schemes:
       gatherCoverageData: true
       targets:
         - MTLSBrowserTests
+        - MTLSBrowserUITests
     archive:
       config: Release

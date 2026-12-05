@@ -2,7 +2,9 @@ import SwiftUI
 
 @main
 struct MTLSBrowserApp: App {
-    @State private var environment = AppEnvironment()
+    @State private var environment = AppEnvironment(
+        inMemory: ProcessInfo.processInfo.arguments.contains("-uiTesting")
+    )
 
     var body: some Scene {
         WindowGroup {
@@ -16,6 +18,9 @@ struct MTLSBrowserApp: App {
                 .environment(environment.browser)
                 .environment(environment.importer)
                 .modelContainer(environment.container)
+        }
+        .commands {
+            BrowserCommands(browser: environment.browser)
         }
     }
 }
