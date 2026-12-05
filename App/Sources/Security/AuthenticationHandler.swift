@@ -1,0 +1,158 @@
+import Foundation
+import Observation
+import Security
+
+/// Answers TLS authentication challenges coming from WebKit (page loads and downloads):
+/// - client certificate requests are answered from the app's certificate store,
+/// - server trust is evaluated against system roots plus the app's own trust anchors.
+@MainActor
+@Observable
+final class AuthenticationHandler {
+    /// Which identity was presented per host in this app session (for the site info UI).
+    private(set) var presentedIdentities: [String: String] = [:]
+
+    @ObservationIgnored private let store: CertificateStore
+    @ObservationIgnored private let prompts: CertificatePromptCenter
+    @ObservationIgnored private let appLock: AppLock
+    /// Per-session decisions (not persisted): fingerprint, or nil for "no certificate".
+    @ObservationIgnored private var sessionDecisions: [String: String?] = [:]
+    /// Coalesces parallel challenges (sub-resources) for the same host into one prompt.
+    @ObservationIgnored private var pending: [String: Task<CertificateDecision, Never>] = [:]
+
+    init(store: CertificateStore, prompts: CertificatePromptCenter, appLock: AppLock) {
+        self.store = store
+        self.prompts = prompts
+        self.appLock = appLock
+    }
+
+    func handle(_ challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        switch challenge.protectionSpace.authenticationMethod {
+        case NSURLAuthenticationMethodClientCertificate:
+            return await handleClientCertificate(challenge)
+        case NSURLAuthenticationMethodServerTrust:
+            return await handleServerTrust(challenge)
+        default:
+            return (.performDefaultHandling, nil)
+        }
+    }
+
+    /// Forget the per-session choice for a host so the next connection asks again.
+    func resetSession(forHost hostKey: String) {
+        sessionDecisions.removeValue(forKey: hostKey)
+        presentedIdentities.removeValue(forKey: hostKey)
+    }
+
+    func resetAllSessions() {
+        sessionDecisions.removeAll()
+        presentedIdentities.removeAll()
+    }
+
+    // MARK: - Client certificates
+
+    private func handleClientCertificate(_ challenge: URLAuthenticationChallenge)
+        async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        let space = challenge.protectionSpace
+        let hostKey = HostKey.make(host: space.host, port: space.port)
+
+        await appLock.waitUntilUnlocked()
+
+        if let bound = store.boundIdentity(forHost: hostKey) {
+            return present(bound, for: hostKey)
+        }
+        if let decision = sessionDecisions[hostKey] {
+            if let fingerprint = decision, let identity = store.identity(withFingerprint: fingerprint) {
+                return present(identity, for: hostKey)
+            }
+            if decision == nil {
+                return (.performDefaultHandling, nil)
+            }
+        }
+        guard !store.identities.isEmpty else {
+            return (.performDefaultHandling, nil)
+        }
+
+        let decision: CertificateDecision
+        if let running = pending[hostKey] {
+            decision = await running.value
+        } else {
+            let split = IdentityMatcher.partition(store.identities, acceptedIssuers: space.distinguishedNames ?? [])
+            let task = Task { @MainActor in
+                await self.prompts.ask(hostKey: hostKey, matching: split.matching, others: split.others)
+            }
+            pending[hostKey] = task
+            decision = await task.value
+            pending[hostKey] = nil
+            record(decision, for: hostKey)
+        }
+
+        switch decision {
+        case .use(let fingerprint, _):
+            guard let identity = store.identity(withFingerprint: fingerprint) else {
+                return (.performDefaultHandling, nil)
+            }
+            return present(identity, for: hostKey)
+        case .noCertificate:
+            return (.performDefaultHandling, nil)
+        case .cancel:
+            return (.cancelAuthenticationChallenge, nil)
+        }
+    }
+
+    private func record(_ decision: CertificateDecision, for hostKey: String) {
+        switch decision {
+        case .use(let fingerprint, let remember):
+            if remember, let identity = store.identity(withFingerprint: fingerprint) {
+                store.bind(host: hostKey, to: identity)
+            } else {
+                sessionDecisions[hostKey] = .some(fingerprint)
+            }
+        case .noCertificate:
+            sessionDecisions[hostKey] = .some(nil)
+        case .cancel:
+            break
+        }
+    }
+
+    private func present(_ identity: ClientIdentity, for hostKey: String)
+        -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        presentedIdentities[hostKey] = identity.id
+        return (.useCredential, identity.credential())
+    }
+
+    // MARK: - Server trust
+
+    private func handleServerTrust(_ challenge: URLAuthenticationChallenge)
+        async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        let anchors = store.anchorCertificates
+        guard !anchors.isEmpty, let trust = challenge.protectionSpace.serverTrust else {
+            return (.performDefaultHandling, nil)
+        }
+        if await ServerTrustEvaluator.evaluate(trust, additionalAnchors: anchors) {
+            return (.useCredential, URLCredential(trust: trust))
+        }
+        // Let WebKit fail with its regular error (shown on our error page).
+        return (.performDefaultHandling, nil)
+    }
+}
+
+enum ServerTrustEvaluator {
+    /// Evaluates `trust` against the system roots plus `additionalAnchors`.
+    /// Hostname and validity checks of the default SSL policy stay in place.
+    static func evaluate(_ trust: SecTrust, additionalAnchors: [SecCertificate]) async -> Bool {
+        guard SecTrustSetAnchorCertificates(trust, additionalAnchors as CFArray) == errSecSuccess,
+              SecTrustSetAnchorCertificatesOnly(trust, false) == errSecSuccess else {
+            return false
+        }
+        return await withCheckedContinuation { continuation in
+            let queue = DispatchQueue.global(qos: .userInitiated)
+            queue.async {
+                let status = SecTrustEvaluateAsyncWithError(trust, queue) { _, trusted, _ in
+                    continuation.resume(returning: trusted)
+                }
+                if status != errSecSuccess {
+                    continuation.resume(returning: false)
+                }
+            }
+        }
+    }
+}

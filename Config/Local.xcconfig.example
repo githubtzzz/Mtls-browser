@@ -1,0 +1,6 @@
+// Copy to Config/Local.xcconfig (ignored by git) and fill in.
+// Your Team-ID: developer.apple.com → Account → Membership details.
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Optional: override the bundle identifier for your own devices.
+// PRODUCT_BUNDLE_IDENTIFIER = de.yourname.mtlsbrowser

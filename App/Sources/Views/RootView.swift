@@ -1,0 +1,83 @@
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppLock.self) private var appLock
+    @Environment(BrowserModel.self) private var browser
+    @Environment(CertificateStore.self) private var store
+    @Environment(CertificatePromptCenter.self) private var prompts
+    @Environment(ImportCoordinator.self) private var importer
+    @Environment(\.scenePhase) private var scenePhase
+
+    @State private var overlay = OverlayWindow()
+    @State private var importController: UIViewController?
+
+    var body: some View {
+        BrowserView()
+            .onOpenURL { url in
+                if url.isFileURL {
+                    importer.handle(url: url)
+                } else {
+                    browser.open(url, inNewTab: true)
+                }
+            }
+            .onAppear {
+                updateOverlay()
+                Task { await appLock.authenticate() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .background:
+                    appLock.lock()
+                    browser.saveTabs()
+                case .active:
+                    Task { await appLock.authenticate() }
+                default:
+                    break
+                }
+                updateOverlay()
+            }
+            .onChange(of: appLock.isLocked) { _, _ in updateOverlay() }
+            .onChange(of: prompts.current?.id) { _, _ in presentCertificatePrompt() }
+            .onChange(of: importer.pending?.id) { _, _ in presentImport() }
+            .onChange(of: importer.resultMessage) { _, message in
+                guard let message else { return }
+                Task {
+                    await DialogPresenter.alert(title: nil, message: message)
+                    importer.resultMessage = nil
+                }
+            }
+    }
+
+    private func updateOverlay() {
+        let cover = appLock.isLocked || scenePhase != .active
+        if cover {
+            if !overlay.isVisible {
+                overlay.show(LockView().environment(appLock))
+            }
+        } else {
+            overlay.hide()
+        }
+    }
+
+    private func presentCertificatePrompt() {
+        guard let request = prompts.current else { return }
+        var controller: UIViewController?
+        let picker = CertificatePickerView(request: request) { decision in
+            controller?.dismiss(animated: true)
+            prompts.resolve(decision)
+        }
+        controller = ModalPresenter.present(picker, modal: true)
+        if controller == nil {
+            prompts.resolve(.cancel)
+        }
+    }
+
+    private func presentImport() {
+        importController?.dismiss(animated: true)
+        importController = nil
+        guard let pending = importer.pending else { return }
+        let sheet = ImportSheet(pending: pending)
+            .environment(importer)
+        importController = ModalPresenter.present(sheet, modal: true)
+    }
+}

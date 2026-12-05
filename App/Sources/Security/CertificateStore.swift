@@ -1,0 +1,240 @@
+import Foundation
+import Observation
+import Security
+import SwiftData
+
+/// The app's own certificate store: client identities (keychain) + trust anchors and
+/// host bindings (SwiftData). All UI and the TLS challenge handler go through this type.
+@MainActor
+@Observable
+final class CertificateStore {
+    private(set) var identities: [ClientIdentity] = []
+    private(set) var trustAnchors: [TrustAnchor] = []
+    private(set) var bindings: [String: String] = [:]
+    private(set) var lastError: String?
+
+    @ObservationIgnored private let context: ModelContext
+
+    init(context: ModelContext) {
+        self.context = context
+        reload()
+    }
+
+    // MARK: - Loading
+
+    func reload() {
+        do {
+            try loadIdentities()
+            try loadTrustAnchors()
+            try loadBindings()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func loadIdentities() throws {
+        let records = try context.fetch(FetchDescriptor<IdentityRecord>())
+        var recordsByFingerprint = Dictionary(records.map { ($0.fingerprint, $0) }, uniquingKeysWith: { first, _ in first })
+        var loaded: [ClientIdentity] = []
+
+        for secIdentity in try IdentityKeychain.allIdentities() {
+            var secCertificate: SecCertificate?
+            guard SecIdentityCopyCertificate(secIdentity, &secCertificate) == errSecSuccess,
+                  let secCertificate,
+                  let certificate = try? X509Certificate(der: SecCertificateCopyData(secCertificate) as Data)
+            else { continue }
+
+            let record: IdentityRecord
+            if let existing = recordsByFingerprint.removeValue(forKey: certificate.fingerprint) {
+                record = existing
+            } else {
+                record = IdentityRecord(fingerprint: certificate.fingerprint,
+                                        displayName: certificate.subject.shortDisplay)
+                context.insert(record)
+            }
+            let chain = record.chainDER.compactMap { SecCertificateCreateWithData(nil, $0 as CFData) }
+            loaded.append(ClientIdentity(identity: secIdentity,
+                                         certificate: certificate,
+                                         displayName: record.displayName,
+                                         chain: chain,
+                                         importedAt: record.importedAt))
+        }
+        // Metadata without keychain item (e.g. restored backup on another device): drop it.
+        for orphan in recordsByFingerprint.values {
+            context.delete(orphan)
+        }
+        try context.save()
+        identities = loaded.sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+    }
+
+    private func loadTrustAnchors() throws {
+        let records = try context.fetch(FetchDescriptor<TrustAnchorRecord>(sortBy: [SortDescriptor(\.importedAt)]))
+        trustAnchors = records.compactMap { record in
+            guard let secCertificate = SecCertificateCreateWithData(nil, record.der as CFData),
+                  let certificate = try? X509Certificate(der: record.der) else { return nil }
+            return TrustAnchor(secCertificate: secCertificate, certificate: certificate, importedAt: record.importedAt)
+        }
+    }
+
+    private func loadBindings() throws {
+        let records = try context.fetch(FetchDescriptor<HostBinding>())
+        bindings = Dictionary(records.map { ($0.host, $0.identityFingerprint) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    // MARK: - Identities
+
+    func identity(withFingerprint fingerprint: String) -> ClientIdentity? {
+        identities.first { $0.id == fingerprint }
+    }
+
+    /// Imports all identities of a PKCS#12 file. Returns the imported identities.
+    @discardableResult
+    func importPKCS12(_ data: Data, password: String, displayName: String? = nil) throws -> [ClientIdentity] {
+        let contents = try PKCS12Importer.parse(data, password: password)
+        var fingerprints: [String] = []
+        for item in contents {
+            let der = SecCertificateCopyData(item.certificate) as Data
+            let certificate = try X509Certificate(der: der)
+            let name: String
+            if let displayName, !displayName.trimmingCharacters(in: .whitespaces).isEmpty, contents.count == 1 {
+                name = displayName.trimmingCharacters(in: .whitespaces)
+            } else {
+                name = certificate.subject.shortDisplay
+            }
+            try IdentityKeychain.add(item.identity, label: name)
+
+            let chainDER = item.chain.map { SecCertificateCopyData($0) as Data }
+            if let existing = try record(for: certificate.fingerprint) {
+                existing.displayName = name
+                existing.chainDER = chainDER
+            } else {
+                context.insert(IdentityRecord(fingerprint: certificate.fingerprint, displayName: name, chainDER: chainDER))
+            }
+            fingerprints.append(certificate.fingerprint)
+        }
+        try context.save()
+        reload()
+        return fingerprints.compactMap(identity(withFingerprint:))
+    }
+
+    func rename(_ identity: ClientIdentity, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        perform {
+            try self.record(for: identity.id)?.displayName = trimmed
+        }
+    }
+
+    func delete(_ identity: ClientIdentity) {
+        perform {
+            try IdentityKeychain.delete(identity.identity)
+            if let record = try self.record(for: identity.id) {
+                self.context.delete(record)
+            }
+            let bindings = try self.context.fetch(FetchDescriptor<HostBinding>())
+            for binding in bindings where binding.identityFingerprint == identity.id {
+                self.context.delete(binding)
+            }
+        }
+    }
+
+    private func record(for fingerprint: String) throws -> IdentityRecord? {
+        var descriptor = FetchDescriptor<IdentityRecord>(predicate: #Predicate { $0.fingerprint == fingerprint })
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    // MARK: - Trust anchors
+
+    var anchorCertificates: [SecCertificate] {
+        trustAnchors.map(\.secCertificate)
+    }
+
+    /// Parses certificates without storing them (for the confirmation screen).
+    func previewCertificates(_ data: Data) throws -> [X509Certificate] {
+        try CertificateFileParser.certificates(from: data).map {
+            try X509Certificate(der: SecCertificateCopyData($0) as Data)
+        }
+    }
+
+    /// Adds all certificates contained in `data` as trust anchors. Returns the number added.
+    @discardableResult
+    func importTrustAnchors(_ data: Data) throws -> Int {
+        let certificates = try previewCertificates(data)
+        let existing = Set(trustAnchors.map(\.id))
+        var added = 0
+        for certificate in certificates where !existing.contains(certificate.fingerprint) {
+            context.insert(TrustAnchorRecord(fingerprint: certificate.fingerprint, der: certificate.der))
+            added += 1
+        }
+        try context.save()
+        reload()
+        return added
+    }
+
+    func delete(_ anchor: TrustAnchor) {
+        perform {
+            let fingerprint = anchor.id
+            try self.context.delete(model: TrustAnchorRecord.self, where: #Predicate { $0.fingerprint == fingerprint })
+        }
+    }
+
+    // MARK: - Host bindings
+
+    func boundIdentity(forHost host: String) -> ClientIdentity? {
+        bindings[host].flatMap(identity(withFingerprint:))
+    }
+
+    func hosts(boundTo identity: ClientIdentity) -> [String] {
+        bindings.filter { $0.value == identity.id }.map(\.key).sorted()
+    }
+
+    func bind(host: String, to identity: ClientIdentity) {
+        perform {
+            if let existing = try self.binding(for: host) {
+                existing.identityFingerprint = identity.id
+                existing.createdAt = Date()
+            } else {
+                self.context.insert(HostBinding(host: host, identityFingerprint: identity.id))
+            }
+        }
+    }
+
+    func removeBinding(host: String) {
+        perform {
+            if let existing = try self.binding(for: host) {
+                self.context.delete(existing)
+            }
+        }
+    }
+
+    func removeAllBindings() {
+        perform {
+            try self.context.delete(model: HostBinding.self)
+        }
+    }
+
+    private func binding(for host: String) throws -> HostBinding? {
+        var descriptor = FetchDescriptor<HostBinding>(predicate: #Predicate { $0.host == host })
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
+    // MARK: - Helpers
+
+    /// Identities that expire within `days` days (or are already expired).
+    func expiringIdentities(within days: Int = 30, now: Date = Date()) -> [ClientIdentity] {
+        identities.filter { $0.certificate.daysUntilExpiry(from: now) <= days }
+    }
+
+    private func perform(_ work: () throws -> Void) {
+        lastError = nil
+        do {
+            try work()
+            try context.save()
+        } catch {
+            lastError = error.localizedDescription
+        }
+        reload()
+    }
+}

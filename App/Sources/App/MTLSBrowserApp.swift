@@ -1,0 +1,21 @@
+import SwiftUI
+
+@main
+struct MTLSBrowserApp: App {
+    @State private var environment = AppEnvironment()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(environment.store)
+                .environment(environment.appLock)
+                .environment(environment.prompts)
+                .environment(environment.authHandler)
+                .environment(environment.downloads)
+                .environment(environment.settings)
+                .environment(environment.browser)
+                .environment(environment.importer)
+                .modelContainer(environment.container)
+        }
+    }
+}

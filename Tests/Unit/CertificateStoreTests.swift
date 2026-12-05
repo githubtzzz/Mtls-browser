@@ -1,0 +1,96 @@
+import SwiftData
+import XCTest
+@testable import MTLSBrowser
+
+@MainActor
+final class CertificateStoreTests: XCTestCase {
+    private func makeStore() throws -> CertificateStore {
+        try Self.wipeKeychain()
+        addTeardownBlock { try? Self.wipeKeychain() }
+        let container = PersistenceSchema.makeContainer(inMemory: true)
+        containers.append(container)
+        return CertificateStore(context: container.mainContext)
+    }
+
+    /// Keeps the in-memory containers alive for the duration of a test.
+    private var containers: [ModelContainer] = []
+
+    /// Keychain access needs a signed host app; skip instead of failing on unsigned CI builds.
+    nonisolated private static func wipeKeychain() throws {
+        do {
+            for identity in try IdentityKeychain.allIdentities() {
+                try IdentityKeychain.delete(identity)
+            }
+        } catch KeychainError.status(let status) where status == errSecMissingEntitlement {
+            throw XCTSkip("Keychain not available in this test environment (\(status))")
+        }
+    }
+
+    func testImportBindAndDelete() throws {
+        let store = try makeStore()
+        let imported = try store.importPKCS12(Fixtures.data("client", "p12"), password: Fixtures.password,
+                                              displayName: "Work")
+        XCTAssertEqual(imported.count, 1)
+        XCTAssertEqual(store.identities.count, 1)
+        let identity = try XCTUnwrap(store.identities.first)
+        XCTAssertEqual(identity.displayName, "Work")
+        XCTAssertEqual(identity.id, Fixtures.clientFingerprint)
+
+        // Importing again does not duplicate.
+        try store.importPKCS12(Fixtures.data("client", "p12"), password: Fixtures.password)
+        XCTAssertEqual(store.identities.count, 1)
+
+        store.bind(host: "example.com", to: identity)
+        XCTAssertEqual(store.boundIdentity(forHost: "example.com")?.id, identity.id)
+        XCTAssertEqual(store.hosts(boundTo: identity), ["example.com"])
+
+        store.rename(identity, to: "Renamed")
+        XCTAssertEqual(store.identities.first?.displayName, "Renamed")
+
+        store.delete(identity)
+        XCTAssertNil(store.lastError)
+        XCTAssertTrue(store.identities.isEmpty)
+        XCTAssertTrue(store.bindings.isEmpty)
+        XCTAssertTrue(try IdentityKeychain.allIdentities().isEmpty)
+    }
+
+    func testChainIsKept() throws {
+        let store = try makeStore()
+        try store.importPKCS12(Fixtures.data("chain-client", "p12"), password: Fixtures.password)
+        let identity = try XCTUnwrap(store.identities.first)
+        XCTAssertEqual(identity.chain.count, 2)
+        XCTAssertEqual(identity.id, Fixtures.chainClientFingerprint)
+    }
+
+    func testTrustAnchors() throws {
+        let store = try makeStore()
+        XCTAssertEqual(try store.importTrustAnchors(Fixtures.data("chain", "pem")), 2)
+        XCTAssertEqual(try store.importTrustAnchors(Fixtures.data("ca", "der")), 0, "root already present")
+        XCTAssertEqual(store.anchorCertificates.count, 2)
+        let anchor = try XCTUnwrap(store.trustAnchors.first)
+        store.delete(anchor)
+        XCTAssertEqual(store.trustAnchors.count, 1)
+    }
+}
+
+@MainActor
+final class AuthenticationHandlerTests: XCTestCase {
+    func testPromptCenterQueuesRequests() async throws {
+        let center = CertificatePromptCenter()
+        async let first = center.ask(hostKey: "a.example", matching: [], others: [])
+        async let second = center.ask(hostKey: "b.example", matching: [], others: [])
+
+        var seen: [String] = []
+        for _ in 0..<2 {
+            for _ in 0..<100 where center.current == nil { await Task.yield() }
+            let request = try XCTUnwrap(center.current)
+            seen.append(request.hostKey)
+            center.resolve(request.hostKey == "a.example" ? .noCertificate : .cancel)
+        }
+        XCTAssertEqual(Set(seen), ["a.example", "b.example"])
+        XCTAssertNil(center.current)
+
+        let results = await [first, second]
+        XCTAssertEqual(results, [.noCertificate, .cancel])
+    }
+}

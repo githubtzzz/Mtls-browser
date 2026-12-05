@@ -1,0 +1,18 @@
+# Xcode
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Local signing configuration (Team-ID etc.)
+Config/Local.xcconfig
+
+# Test server artefacts generated locally
+tools/out/
+
+.DS_Store
+App/Info.plist
