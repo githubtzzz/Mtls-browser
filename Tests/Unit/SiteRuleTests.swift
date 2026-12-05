@@ -13,7 +13,7 @@ final class SiteRulePatternTests: XCTestCase {
         XCTAssertEqual(try pattern("git.example.com:8443").port, 8443)
         XCTAssertEqual(try pattern("https://user@portal.example.com/login?x=1").normalized, "portal.example.com")
         XCTAssertEqual(SiteRulePattern.parse(""), .failure(.empty))
-        XCTAssertEqual(SiteRulePattern.parse("*"), .failure(.empty))
+        XCTAssertEqual(SiteRulePattern.parse("*"), .failure(.wildcardPosition))
         XCTAssertEqual(SiteRulePattern.parse("foo.*.com"), .failure(.wildcardPosition))
         XCTAssertEqual(SiteRulePattern.parse("exa mple.com"), .failure(.invalidCharacters))
         XCTAssertEqual(SiteRulePattern.parse("example..com"), .failure(.invalidCharacters))
