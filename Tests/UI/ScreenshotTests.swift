@@ -24,7 +24,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     func testMainScreens() {
-        let address = app.textFields["addressField"]
+        let address = app.descendants(matching: .any).matching(identifier: "addressField").firstMatch
         let found = address.waitForExistence(timeout: 15)
         snapshot("01-start")
         guard found else {
@@ -73,7 +73,7 @@ final class ScreenshotTests: XCTestCase {
     func testLandscapeOnIPad() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
         XCUIDevice.shared.orientation = .landscapeLeft
-        let found = app.textFields["addressField"].waitForExistence(timeout: 15)
+        let found = app.descendants(matching: .any).matching(identifier: "addressField").firstMatch.waitForExistence(timeout: 15)
         sleep(1)
         snapshot("07-landscape")
         XCTAssertTrue(found, "address field not found:\n\(app.debugDescription)")
