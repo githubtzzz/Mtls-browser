@@ -42,6 +42,8 @@ final class DownloadManager: NSObject {
     /// Called when a .p12/.pfx/.cer download finished, to offer importing it.
     @ObservationIgnored var onImportableDownload: (@MainActor (URL) -> Void)?
     @ObservationIgnored private let authHandler: AuthenticationHandler
+    /// Finds the profile of the tab a download came from.
+    @ObservationIgnored var profileForDownload: ((WKDownload) -> UUID?)?
 
     static var directory: URL {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -133,7 +135,7 @@ extension DownloadManager: WKDownloadDelegate {
     func download(_ download: WKDownload, didReceive challenge: URLAuthenticationChallenge,
                   completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         Task { @MainActor in
-            let (disposition, credential) = await authHandler.handle(challenge)
+            let (disposition, credential) = await authHandler.handle(challenge, profileID: profileForDownload?(download))
             completionHandler(disposition, credential)
         }
     }

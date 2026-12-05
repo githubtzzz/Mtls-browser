@@ -10,6 +10,8 @@ struct ClientIdentity: Identifiable {
     /// Intermediate certificates sent with the leaf.
     let chain: [SecCertificate]
     let importedAt: Date
+    /// Stored in the iCloud Keychain instead of this device only (Pro, opt-in).
+    var isSynchronized = false
 
     var chainCertificates: [X509Certificate] {
         chain.compactMap { try? X509Certificate(der: SecCertificateCopyData($0) as Data) }

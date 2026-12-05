@@ -18,6 +18,9 @@ struct MTLSBrowserApp: App {
                 .environment(environment.browser)
                 .environment(environment.importer)
                 .environment(environment.purchases)
+                .environment(environment.siteConfig)
+                .environment(environment.sync)
+                .environment(environment.expiry)
                 .modelContainer(environment.container)
         }
         .commands {

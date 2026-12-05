@@ -19,9 +19,13 @@ final class CertificateStore {
     private(set) var preferredFreeIdentityID: String?
     private(set) var preferredFreeAnchorID: String?
 
+    /// Called after every local change to bindings or names (used by iCloud sync).
+    @ObservationIgnored var onMetadataChange: (() -> Void)?
+
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let defaults: UserDefaults
     private static let freeIdentityKey = "freeIdentityFingerprint"
+    private static let syncedNamesKey = "syncedIdentityNames"
     private static let freeAnchorKey = "freeAnchorFingerprint"
 
     init(context: ModelContext, defaults: UserDefaults = .standard) {
@@ -86,12 +90,16 @@ final class CertificateStore {
         let records = try context.fetch(FetchDescriptor<IdentityRecord>())
         var recordsByFingerprint = Dictionary(records.map { ($0.fingerprint, $0) }, uniquingKeysWith: { first, _ in first })
         var loaded: [ClientIdentity] = []
+        var seen = Set<String>()
+        let synchronizedDER = IdentityKeychain.synchronizedCertificateDER()
+        let syncedNames = defaults.dictionary(forKey: Self.syncedNamesKey) as? [String: String] ?? [:]
 
         for secIdentity in try IdentityKeychain.allIdentities() {
             var secCertificate: SecCertificate?
             guard SecIdentityCopyCertificate(secIdentity, &secCertificate) == errSecSuccess,
                   let secCertificate,
-                  let certificate = try? X509Certificate(der: SecCertificateCopyData(secCertificate) as Data)
+                  let certificate = try? X509Certificate(der: SecCertificateCopyData(secCertificate) as Data),
+                  seen.insert(certificate.fingerprint).inserted
             else { continue }
 
             let record: IdentityRecord
@@ -99,7 +107,8 @@ final class CertificateStore {
                 record = existing
             } else {
                 record = IdentityRecord(fingerprint: certificate.fingerprint,
-                                        displayName: certificate.subject.shortDisplay)
+                                        displayName: syncedNames[certificate.fingerprint]
+                                            ?? certificate.subject.shortDisplay)
                 context.insert(record)
             }
             let chain = record.chainDER.compactMap { SecCertificateCreateWithData(nil, $0 as CFData) }
@@ -107,7 +116,8 @@ final class CertificateStore {
                                          certificate: certificate,
                                          displayName: record.displayName,
                                          chain: chain,
-                                         importedAt: record.importedAt))
+                                         importedAt: record.importedAt,
+                                         isSynchronized: synchronizedDER.contains(certificate.der)))
         }
         // Metadata without keychain item (e.g. restored backup on another device): drop it.
         for orphan in recordsByFingerprint.values {
@@ -169,6 +179,7 @@ final class CertificateStore {
         }
         try context.save()
         reload()
+        onMetadataChange?()
         return fingerprints.compactMap(identity(withFingerprint:))
     }
 
@@ -189,6 +200,29 @@ final class CertificateStore {
             let bindings = try self.context.fetch(FetchDescriptor<HostBinding>())
             for binding in bindings where binding.identityFingerprint == identity.id {
                 self.context.delete(binding)
+            }
+        }
+    }
+
+    /// Pro: store this identity in the iCloud Keychain, or back on this device only.
+    func setSynchronized(_ identity: ClientIdentity, _ synchronized: Bool) {
+        perform {
+            try IdentityKeychain.setSynchronized(identity.identity, synchronized, label: identity.displayName)
+        }
+    }
+
+    /// Applies bindings and names from iCloud sync (does not call `onMetadataChange`).
+    func applySynced(bindings newBindings: [String: String], names: [String: String]) {
+        defaults.set(names, forKey: Self.syncedNamesKey)
+        perform(notify: false) {
+            try self.context.delete(model: HostBinding.self)
+            for (host, fingerprint) in newBindings {
+                self.context.insert(HostBinding(host: host, identityFingerprint: fingerprint))
+            }
+            for record in try self.context.fetch(FetchDescriptor<IdentityRecord>()) {
+                if let name = names[record.fingerprint], !name.isEmpty {
+                    record.displayName = name
+                }
             }
         }
     }
@@ -286,7 +320,7 @@ final class CertificateStore {
         identities.filter { $0.certificate.daysUntilExpiry(from: now) <= days }
     }
 
-    private func perform(_ work: () throws -> Void) {
+    private func perform(notify: Bool = true, _ work: () throws -> Void) {
         lastError = nil
         do {
             try work()
@@ -295,5 +329,6 @@ final class CertificateStore {
             lastError = error.localizedDescription
         }
         reload()
+        if notify { onMetadataChange?() }
     }
 }

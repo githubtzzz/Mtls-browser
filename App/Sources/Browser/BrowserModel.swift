@@ -8,6 +8,7 @@ import WebKit
 @Observable
 final class BrowserModel {
     private static let savedTabsKey = "savedTabURLs"
+    private static let savedTabProfilesKey = "savedTabProfiles"
     private static let historyRetention: TimeInterval = 90 * 24 * 60 * 60
 
     private(set) var tabs: [BrowserTab] = []
@@ -18,12 +19,15 @@ final class BrowserModel {
     let authHandler: AuthenticationHandler
     let downloads: DownloadManager
     let settings: BrowserSettings
+    let siteConfig: SiteConfigStore
     @ObservationIgnored private let context: ModelContext
 
-    init(authHandler: AuthenticationHandler, downloads: DownloadManager, settings: BrowserSettings, context: ModelContext) {
+    init(authHandler: AuthenticationHandler, downloads: DownloadManager, settings: BrowserSettings,
+         siteConfig: SiteConfigStore, context: ModelContext) {
         self.authHandler = authHandler
         self.downloads = downloads
         self.settings = settings
+        self.siteConfig = siteConfig
         self.context = context
         restoreTabs()
         pruneHistory()
@@ -35,9 +39,9 @@ final class BrowserModel {
 
     // MARK: - Tabs
 
-    func makeConfiguration() -> WKWebViewConfiguration {
+    func makeConfiguration(profileID: UUID? = nil) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .default()
+        configuration.websiteDataStore = profileID.map { WKWebsiteDataStore(forIdentifier: $0) } ?? .default()
         configuration.allowsInlineMediaPlayback = true
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.defaultWebpagePreferences.preferredContentMode = .recommended
@@ -45,8 +49,10 @@ final class BrowserModel {
     }
 
     @discardableResult
-    func newTab(url: URL? = nil, select: Bool = true) -> BrowserTab {
-        let tab = BrowserTab(configuration: makeConfiguration(), browser: self)
+    func newTab(url: URL? = nil, select: Bool = true, profileID: UUID? = nil) -> BrowserTab {
+        // Profiles are Pro; without it new tabs use the default profile.
+        let profileID = profileID.flatMap { siteConfig.isActive && siteConfig.profile(withID: $0) != nil ? $0 : nil }
+        let tab = BrowserTab(configuration: makeConfiguration(profileID: profileID), browser: self, profileID: profileID)
         tabs.append(tab)
         if select { selectedTabID = tab.id }
         if let url { tab.load(url) }
@@ -54,8 +60,8 @@ final class BrowserModel {
     }
 
     /// Used for window.open / target=_blank: WebKit dictates the configuration.
-    func openTab(configuration: WKWebViewConfiguration) -> BrowserTab {
-        let tab = BrowserTab(configuration: configuration, browser: self)
+    func openTab(configuration: WKWebViewConfiguration, profileID: UUID? = nil) -> BrowserTab {
+        let tab = BrowserTab(configuration: configuration, browser: self, profileID: profileID)
         tabs.append(tab)
         selectedTabID = tab.id
         return tab
@@ -112,26 +118,57 @@ final class BrowserModel {
 
     func open(_ url: URL, inNewTab: Bool = false) {
         if inNewTab || selectedTab == nil {
-            newTab(url: url)
+            newTab(url: url, profileID: selectedTab?.profileID)
         } else {
             selectedTab?.load(url)
         }
     }
 
     func saveTabs() {
-        let urls = settings.restoreTabs ? tabs.compactMap { $0.url?.absoluteString } : []
-        UserDefaults.standard.set(urls, forKey: Self.savedTabsKey)
+        let saved = settings.restoreTabs ? tabs.filter { $0.url != nil } : []
+        UserDefaults.standard.set(saved.compactMap { $0.url?.absoluteString }, forKey: Self.savedTabsKey)
+        UserDefaults.standard.set(saved.map { $0.profileID?.uuidString ?? "" }, forKey: Self.savedTabProfilesKey)
     }
 
     private func restoreTabs() {
-        let urls = settings.restoreTabs
-            ? (UserDefaults.standard.stringArray(forKey: Self.savedTabsKey) ?? []).compactMap(URL.init(string:))
-            : []
-        if urls.isEmpty {
+        let defaults = UserDefaults.standard
+        let urls = settings.restoreTabs ? (defaults.stringArray(forKey: Self.savedTabsKey) ?? []) : []
+        let profiles = defaults.stringArray(forKey: Self.savedTabProfilesKey) ?? []
+        var restored = 0
+        for (index, string) in urls.enumerated() {
+            guard let url = URL(string: string) else { continue }
+            let profileID = index < profiles.count ? UUID(uuidString: profiles[index]) : nil
+            newTab(url: url, select: false, profileID: profileID)
+            restored += 1
+        }
+        if restored == 0 {
             newTab()
         } else {
-            urls.forEach { newTab(url: $0, select: false) }
             selectedTabID = tabs.last?.id
+        }
+    }
+
+    // MARK: - Profiles
+
+    func tabs(inProfile profileID: UUID) -> [BrowserTab] {
+        tabs.filter { $0.profileID == profileID }
+    }
+
+    /// Closes the profile's tabs and removes its cookies and website data.
+    func deleteProfile(_ profileID: UUID) async {
+        siteConfig.deleteProfile(id: profileID)
+        await removeProfileData([profileID])
+    }
+
+    /// Website data of profiles that no longer exist (e.g. deleted on another device).
+    func removeProfileData(_ profileIDs: [UUID]) async {
+        for profileID in profileIDs {
+            for tab in tabs(inProfile: profileID) { close(tab) }
+        }
+        // Give WebKit a moment to release the closed web views' stores.
+        try? await Task.sleep(for: .milliseconds(300))
+        for profileID in profileIDs {
+            try? await WKWebsiteDataStore.remove(forIdentifier: profileID)
         }
     }
 
@@ -188,8 +225,11 @@ final class BrowserModel {
 
     /// Removes cookies, caches and storage of all sites and forgets per-session certificate choices.
     func clearWebsiteData() async {
-        let store = WKWebsiteDataStore.default()
-        await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+        await WKWebsiteDataStore.default().removeData(ofTypes: types, modifiedSince: .distantPast)
+        for profile in siteConfig.profiles {
+            await WKWebsiteDataStore(forIdentifier: profile.id).removeData(ofTypes: types, modifiedSince: .distantPast)
+        }
         authHandler.resetAllSessions()
     }
 }

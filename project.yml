@@ -32,6 +32,11 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
+    entitlements:
+      path: App/MTLSBrowser.entitlements
+      properties:
+        # iCloud key-value storage for Pro sync (settings, rules, profiles).
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
     info:
       path: App/Info.plist
       properties:

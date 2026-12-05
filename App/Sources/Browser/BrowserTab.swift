@@ -9,6 +9,8 @@ import WebKit
 final class BrowserTab: NSObject, Identifiable {
     let id = UUID()
     let webView: WKWebView
+    /// Pro profile (own cookies and website data); nil = default.
+    let profileID: UUID?
 
     private(set) var title = ""
     private(set) var url: URL?
@@ -22,8 +24,9 @@ final class BrowserTab: NSObject, Identifiable {
     @ObservationIgnored weak var browser: BrowserModel?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
-    init(configuration: WKWebViewConfiguration, browser: BrowserModel) {
+    init(configuration: WKWebViewConfiguration, browser: BrowserModel, profileID: UUID? = nil) {
         webView = WKWebView(frame: .zero, configuration: configuration)
+        self.profileID = profileID
         self.browser = browser
         super.init()
         webView.navigationDelegate = self
@@ -171,7 +174,7 @@ extension BrowserTab: WKNavigationDelegate {
             return
         }
         Task { @MainActor in
-            let (disposition, credential) = await handler.handle(challenge)
+            let (disposition, credential) = await handler.handle(challenge, profileID: self.profileID)
             completionHandler(disposition, credential)
         }
     }
@@ -204,7 +207,7 @@ extension BrowserTab: WKNavigationDelegate {
 extension BrowserTab: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        browser?.openTab(configuration: configuration).webView
+        browser?.openTab(configuration: configuration, profileID: profileID).webView
     }
 
     func webViewDidClose(_ webView: WKWebView) {

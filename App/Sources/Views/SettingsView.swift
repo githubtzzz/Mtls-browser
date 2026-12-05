@@ -47,6 +47,8 @@ struct SettingsView: View {
                     Text("One-time purchase. No subscription.")
                 }
 
+                ProFeaturesSection(showPaywall: $showPaywall, info: $info)
+
                 Section("Browser") {
                     Picker("Search engine", selection: $settings.searchEngine) {
                         ForEach(SearchEngine.allCases) { engine in

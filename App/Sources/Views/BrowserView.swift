@@ -185,6 +185,7 @@ struct AddressBar: View {
                 }
                 .accessibilityLabel(Text("Site information"))
                 .disabled(tab.url == nil)
+                ProfileBadge(profileID: tab.profileID)
             }
             TextField("Search or enter address", text: $text)
                 .keyboardType(.webSearch)
@@ -254,6 +255,7 @@ struct ToolbarButton: View {
 
     @Environment(BrowserModel.self) private var browser
     @Environment(DownloadManager.self) private var downloads
+    @Environment(SiteConfigStore.self) private var siteConfig
     @Query private var bookmarks: [Bookmark]
     let kind: Kind
     let tab: BrowserTab
@@ -305,6 +307,15 @@ struct ToolbarButton: View {
     private var menu: some View {
         Menu {
             Button { browser.newTab() } label: { Label("New Tab", systemImage: "plus.square.on.square") }
+            if siteConfig.isActive && !siteConfig.profiles.isEmpty {
+                Menu {
+                    ForEach(siteConfig.profiles) { profile in
+                        Button(profile.name) { browser.newTab(profileID: profile.id) }
+                    }
+                } label: {
+                    Label("New Tab in Profile", systemImage: "person.crop.square")
+                }
+            }
             if tab.url != nil {
                 Button { browser.toggleBookmark(for: tab) } label: {
                     if isBookmarked {

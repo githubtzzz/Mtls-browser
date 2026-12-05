@@ -75,6 +75,10 @@ struct PaywallView: View {
         VStack(alignment: .leading, spacing: 14) {
             Label("Unlimited client certificates", systemImage: "person.badge.key")
             Label("Unlimited custom CAs", systemImage: "checkmark.seal")
+            Label("Site rules with wildcards like *.example.com", systemImage: "list.bullet.rectangle")
+            Label("Profiles with separate cookies and certificates", systemImage: "person.2")
+            Label("iCloud sync, optionally including keys", systemImage: "icloud")
+            Label("Reminders before certificates expire", systemImage: "bell")
             Label("Future Pro features included at no extra cost", systemImage: "sparkles")
         }
         .frame(maxWidth: .infinity, alignment: .leading)

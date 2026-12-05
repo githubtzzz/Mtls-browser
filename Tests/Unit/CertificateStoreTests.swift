@@ -86,6 +86,41 @@ final class CertificateStoreTests: XCTestCase {
         XCTAssertEqual(store.anchorCertificates.count, 2)
     }
 
+    func testKeySyncMovesIdentityAndKeepsIt() throws {
+        let store = try makeStore()
+        try store.importPKCS12(Fixtures.data("client", "p12"), password: Fixtures.password, displayName: "Work")
+        let identity = try XCTUnwrap(store.identities.first)
+        XCTAssertFalse(identity.isSynchronized)
+
+        do {
+            try IdentityKeychain.setSynchronized(identity.identity, true, label: "Work")
+        } catch KeychainError.status(let status) where status == errSecMissingEntitlement || status == errSecNotAvailable {
+            throw XCTSkip("iCloud Keychain not available in this test environment (\(status))")
+        }
+        store.reload()
+        XCTAssertEqual(store.identities.count, 1, "no duplicate after moving")
+        XCTAssertEqual(store.identities.first?.isSynchronized, true)
+        XCTAssertEqual(store.identities.first?.displayName, "Work")
+
+        store.setSynchronized(try XCTUnwrap(store.identities.first), false)
+        XCTAssertNil(store.lastError)
+        XCTAssertEqual(store.identities.count, 1)
+        XCTAssertEqual(store.identities.first?.isSynchronized, false)
+        XCTAssertNotNil(store.identities.first?.credential())
+    }
+
+    func testApplySyncedBindingsAndNames() throws {
+        let store = try makeStore()
+        try store.importPKCS12(Fixtures.data("client", "p12"), password: Fixtures.password, displayName: "Old")
+        var notified = false
+        store.onMetadataChange = { notified = true }
+        store.applySynced(bindings: ["a.example.com": Fixtures.clientFingerprint],
+                          names: [Fixtures.clientFingerprint: "From iCloud"])
+        XCTAssertFalse(notified)
+        XCTAssertEqual(store.identities.first?.displayName, "From iCloud")
+        XCTAssertEqual(store.boundIdentity(forHost: "a.example.com")?.id, Fixtures.clientFingerprint)
+    }
+
     func testChainIsKept() throws {
         let store = try makeStore()
         try store.importPKCS12(Fixtures.data("chain-client", "p12"), password: Fixtures.password)

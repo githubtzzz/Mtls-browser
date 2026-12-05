@@ -74,6 +74,7 @@ private struct TabCard: View {
                     .accessibilityLabel(Text("Close Tab"))
                 }
                 Spacer(minLength: 0)
+                ProfileBadge(profileID: tab.profileID)
                 Text(verbatim: tab.url?.host ?? "")
                     .font(.caption)
                     .foregroundStyle(.secondary)

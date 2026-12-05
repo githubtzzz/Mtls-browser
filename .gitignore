@@ -16,3 +16,4 @@ tools/out/
 
 .DS_Store
 App/Info.plist
+App/MTLSBrowser.entitlements

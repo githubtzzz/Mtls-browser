@@ -269,6 +269,7 @@ struct IdentityDetailView: View {
                 }
                 CertificateDetailsSection(certificate: identity.certificate,
                                           keySize: IdentityKeychain.keySizeInBits(of: identity.identity))
+                KeySyncSection(identity: identity)
                 if !identity.chainCertificates.isEmpty {
                     Section("Certificate chain") {
                         ForEach(identity.chainCertificates, id: \.fingerprint) { certificate in

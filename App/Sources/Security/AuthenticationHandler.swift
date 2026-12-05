@@ -12,6 +12,7 @@ final class AuthenticationHandler {
     private(set) var presentedIdentities: [String: String] = [:]
 
     @ObservationIgnored private let store: CertificateStore
+    @ObservationIgnored private let siteConfig: SiteConfigStore
     @ObservationIgnored private let prompts: CertificatePromptCenter
     @ObservationIgnored private let appLock: AppLock
     /// Per-session decisions (not persisted): fingerprint, or nil for "no certificate".
@@ -19,16 +20,19 @@ final class AuthenticationHandler {
     /// Coalesces parallel challenges (sub-resources) for the same host into one prompt.
     @ObservationIgnored private var pending: [String: Task<CertificateDecision, Never>] = [:]
 
-    init(store: CertificateStore, prompts: CertificatePromptCenter, appLock: AppLock) {
+    init(store: CertificateStore, siteConfig: SiteConfigStore, prompts: CertificatePromptCenter, appLock: AppLock) {
         self.store = store
+        self.siteConfig = siteConfig
         self.prompts = prompts
         self.appLock = appLock
     }
 
-    func handle(_ challenge: URLAuthenticationChallenge) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+    /// - Parameter profileID: the tab's Pro profile, if any.
+    func handle(_ challenge: URLAuthenticationChallenge,
+                profileID: UUID? = nil) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         switch challenge.protectionSpace.authenticationMethod {
         case NSURLAuthenticationMethodClientCertificate:
-            return await handleClientCertificate(challenge)
+            return await handleClientCertificate(challenge, profileID: profileID)
         case NSURLAuthenticationMethodServerTrust:
             return await handleServerTrust(challenge)
         default:
@@ -49,12 +53,25 @@ final class AuthenticationHandler {
 
     // MARK: - Client certificates
 
-    private func handleClientCertificate(_ challenge: URLAuthenticationChallenge)
+    private func handleClientCertificate(_ challenge: URLAuthenticationChallenge, profileID: UUID?)
         async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         let space = challenge.protectionSpace
         let hostKey = HostKey.make(host: space.host, port: space.port)
 
         await appLock.waitUntilUnlocked()
+
+        // Pro: the profile's certificate, then the most specific site rule.
+        switch siteConfig.resolve(hostKey: hostKey, profileID: profileID) {
+        case .use(let fingerprint):
+            if let identity = store.usableIdentity(withFingerprint: fingerprint) {
+                return present(identity, for: hostKey)
+            }
+            // Deleted or locked: fall back to the normal flow.
+        case .noCertificate:
+            return (.performDefaultHandling, nil)
+        case nil:
+            break
+        }
 
         if let bound = store.usableBoundIdentity(forHost: hostKey) {
             return present(bound, for: hostKey)

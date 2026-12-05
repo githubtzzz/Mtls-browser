@@ -10,12 +10,21 @@ final class BrowserSettings {
     }
 
     var searchEngine: SearchEngine {
-        didSet { UserDefaults.standard.set(searchEngine.rawValue, forKey: Keys.searchEngine) }
+        didSet {
+            UserDefaults.standard.set(searchEngine.rawValue, forKey: Keys.searchEngine)
+            onChange?()
+        }
     }
 
     var restoreTabs: Bool {
-        didSet { UserDefaults.standard.set(restoreTabs, forKey: Keys.restoreTabs) }
+        didSet {
+            UserDefaults.standard.set(restoreTabs, forKey: Keys.restoreTabs)
+            onChange?()
+        }
     }
+
+    /// Called after a change (used by iCloud sync).
+    @ObservationIgnored var onChange: (() -> Void)?
 
     init() {
         let defaults = UserDefaults.standard

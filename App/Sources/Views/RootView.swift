@@ -7,6 +7,8 @@ struct RootView: View {
     @Environment(CertificatePromptCenter.self) private var prompts
     @Environment(ImportCoordinator.self) private var importer
     @Environment(PurchaseManager.self) private var purchases
+    @Environment(ExpiryNotifier.self) private var expiry
+    @Environment(SyncService.self) private var sync
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var overlay = OverlayWindow()
@@ -32,6 +34,8 @@ struct RootView: View {
                     browser.saveTabs()
                 case .active:
                     purchases.updateState()
+                    sync.syncNow()
+                    updateExpiryReminders()
                     Task { await appLock.authenticate() }
                 default:
                     break
@@ -42,6 +46,9 @@ struct RootView: View {
             .onChange(of: prompts.current?.id) { _, _ in presentCertificatePrompt() }
             .onChange(of: importer.pending?.id) { _, _ in presentImport() }
             .onChange(of: importer.paywall) { _, _ in presentPaywall() }
+            .onChange(of: store.identities.map(\.id)) { _, _ in updateExpiryReminders() }
+            .onChange(of: purchases.isPro) { _, _ in updateExpiryReminders() }
+            .onChange(of: expiry.isEnabled) { _, _ in updateExpiryReminders() }
             .onChange(of: importer.resultMessage) { _, message in
                 guard let message else { return }
                 Task {
@@ -73,6 +80,12 @@ struct RootView: View {
         if controller == nil {
             prompts.resolve(.cancel)
         }
+    }
+
+    private func updateExpiryReminders() {
+        let identities = store.identities
+        let isPro = purchases.isPro
+        Task { await expiry.update(identities: identities, isPro: isPro) }
     }
 
     private func presentPaywall() {

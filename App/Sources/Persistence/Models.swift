@@ -47,6 +47,39 @@ final class HostBinding {
     }
 }
 
+/// Pro: which certificate to use for hosts matching a pattern (wildcards allowed).
+@Model
+final class SiteRule {
+    @Attribute(.unique) var id: UUID
+    var pattern: String
+    /// nil = connect without a client certificate.
+    var identityFingerprint: String?
+    var createdAt: Date
+
+    init(id: UUID = UUID(), pattern: String, identityFingerprint: String?, createdAt: Date = Date()) {
+        self.id = id
+        self.pattern = pattern
+        self.identityFingerprint = identityFingerprint
+        self.createdAt = createdAt
+    }
+}
+
+/// Pro: a browser profile with its own cookies and website data, optionally with a fixed certificate.
+@Model
+final class BrowserProfile {
+    @Attribute(.unique) var id: UUID
+    var name: String
+    var identityFingerprint: String?
+    var createdAt: Date
+
+    init(id: UUID = UUID(), name: String, identityFingerprint: String? = nil, createdAt: Date = Date()) {
+        self.id = id
+        self.name = name
+        self.identityFingerprint = identityFingerprint
+        self.createdAt = createdAt
+    }
+}
+
 @Model
 final class Bookmark {
     var title: String
@@ -84,6 +117,8 @@ enum PersistenceSchema {
         HostBinding.self,
         Bookmark.self,
         HistoryEntry.self,
+        SiteRule.self,
+        BrowserProfile.self,
     ]
 
     @MainActor
