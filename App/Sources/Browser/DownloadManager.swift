@@ -98,7 +98,7 @@ final class DownloadManager: NSObject {
         items.forEach { $0.progress = 1 }
     }
 
-    static func uniqueDestination(for suggestedFilename: String, in directory: URL) -> URL {
+    nonisolated static func uniqueDestination(for suggestedFilename: String, in directory: URL) -> URL {
         let fileManager = FileManager.default
         let sanitized = suggestedFilename
             .replacingOccurrences(of: "/", with: "_")

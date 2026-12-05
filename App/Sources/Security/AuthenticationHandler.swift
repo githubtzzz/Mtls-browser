@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import Security
+@preconcurrency import Security
 
 /// Answers TLS authentication challenges coming from WebKit (page loads and downloads):
 /// - client certificate requests are answered from the app's certificate store,
