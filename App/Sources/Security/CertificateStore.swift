@@ -13,11 +13,61 @@ final class CertificateStore {
     private(set) var bindings: [String: String] = [:]
     private(set) var lastError: String?
 
-    @ObservationIgnored private let context: ModelContext
+    /// Pro (bought or in the trial). Without it only one identity and one CA are used;
+    /// the others stay stored but locked.
+    var isUnlimited = true
+    private(set) var preferredFreeIdentityID: String?
+    private(set) var preferredFreeAnchorID: String?
 
-    init(context: ModelContext) {
+    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let freeIdentityKey = "freeIdentityFingerprint"
+    private static let freeAnchorKey = "freeAnchorFingerprint"
+
+    init(context: ModelContext, defaults: UserDefaults = .standard) {
         self.context = context
+        self.defaults = defaults
+        preferredFreeIdentityID = defaults.string(forKey: Self.freeIdentityKey)
+        preferredFreeAnchorID = defaults.string(forKey: Self.freeAnchorKey)
         reload()
+    }
+
+    // MARK: - Free version
+
+    /// The identity used without Pro.
+    var freeIdentityID: String? {
+        FreeTierPolicy.freeChoice(identities.map { ($0.id, $0.importedAt) }, preferred: preferredFreeIdentityID)
+    }
+
+    /// The custom CA used without Pro.
+    var freeAnchorID: String? {
+        FreeTierPolicy.freeChoice(trustAnchors.map { ($0.id, $0.importedAt) }, preferred: preferredFreeAnchorID)
+    }
+
+    func isUsable(_ identity: ClientIdentity) -> Bool {
+        isUnlimited || identity.id == freeIdentityID
+    }
+
+    func isUsable(_ anchor: TrustAnchor) -> Bool {
+        isUnlimited || anchor.id == freeAnchorID
+    }
+
+    var usableIdentities: [ClientIdentity] {
+        identities.filter(isUsable)
+    }
+
+    var lockedCount: Int {
+        identities.count - usableIdentities.count + trustAnchors.filter { !isUsable($0) }.count
+    }
+
+    func useInFreeVersion(_ identity: ClientIdentity) {
+        preferredFreeIdentityID = identity.id
+        defaults.set(identity.id, forKey: Self.freeIdentityKey)
+    }
+
+    func useInFreeVersion(_ anchor: TrustAnchor) {
+        preferredFreeAnchorID = anchor.id
+        defaults.set(anchor.id, forKey: Self.freeAnchorKey)
     }
 
     // MARK: - Loading
@@ -87,6 +137,11 @@ final class CertificateStore {
         identities.first { $0.id == fingerprint }
     }
 
+    /// Like `identity(withFingerprint:)`, but nil for locked identities. Used for TLS.
+    func usableIdentity(withFingerprint fingerprint: String) -> ClientIdentity? {
+        identity(withFingerprint: fingerprint).flatMap { isUsable($0) ? $0 : nil }
+    }
+
     /// Imports all identities of a PKCS#12 file. Returns the imported identities.
     @discardableResult
     func importPKCS12(_ data: Data, password: String, displayName: String? = nil) throws -> [ClientIdentity] {
@@ -147,7 +202,7 @@ final class CertificateStore {
     // MARK: - Trust anchors
 
     var anchorCertificates: [SecCertificate] {
-        trustAnchors.map(\.secCertificate)
+        trustAnchors.filter(isUsable).map(\.secCertificate)
     }
 
     /// Parses certificates without storing them (for the confirmation screen).
@@ -183,6 +238,10 @@ final class CertificateStore {
 
     func boundIdentity(forHost host: String) -> ClientIdentity? {
         bindings[host].flatMap(identity(withFingerprint:))
+    }
+
+    func usableBoundIdentity(forHost host: String) -> ClientIdentity? {
+        bindings[host].flatMap(usableIdentity(withFingerprint:))
     }
 
     func hosts(boundTo identity: ClientIdentity) -> [String] {

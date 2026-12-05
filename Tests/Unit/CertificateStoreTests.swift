@@ -9,7 +9,8 @@ final class CertificateStoreTests: XCTestCase {
         addTeardownBlock { try? Self.wipeKeychain() }
         let container = PersistenceSchema.makeContainer(inMemory: true)
         containers.append(container)
-        return CertificateStore(context: container.mainContext)
+        let defaults = UserDefaults(suiteName: "store-\(UUID().uuidString)")!
+        return CertificateStore(context: container.mainContext, defaults: defaults)
     }
 
     /// Keeps the in-memory containers alive for the duration of a test.
@@ -52,6 +53,37 @@ final class CertificateStoreTests: XCTestCase {
         XCTAssertTrue(store.identities.isEmpty)
         XCTAssertTrue(store.bindings.isEmpty)
         XCTAssertTrue(try IdentityKeychain.allIdentities().isEmpty)
+    }
+
+    func testFreeVersionLocksAllButOne() throws {
+        let store = try makeStore()
+        try store.importPKCS12(Fixtures.data("client", "p12"), password: Fixtures.password)
+        try store.importPKCS12(Fixtures.data("chain-client", "p12"), password: Fixtures.password)
+        try store.importTrustAnchors(Fixtures.data("ca", "pem"))
+        try store.importTrustAnchors(Fixtures.data("other-ca", "pem"))
+        XCTAssertEqual(store.identities.count, 2)
+        XCTAssertEqual(store.trustAnchors.count, 2)
+        XCTAssertEqual(store.usableIdentities.count, 2)
+        XCTAssertEqual(store.lockedCount, 0)
+
+        store.isUnlimited = false
+        XCTAssertEqual(store.usableIdentities.count, 1)
+        XCTAssertEqual(store.anchorCertificates.count, 1)
+        XCTAssertEqual(store.lockedCount, 2)
+        let locked = try XCTUnwrap(store.identities.first { !store.isUsable($0) })
+        XCTAssertNil(store.usableIdentity(withFingerprint: locked.id))
+        XCTAssertNotNil(store.identity(withFingerprint: locked.id), "locked identities stay stored")
+
+        store.bind(host: "example.com", to: locked)
+        XCTAssertNil(store.usableBoundIdentity(forHost: "example.com"))
+
+        store.useInFreeVersion(locked)
+        XCTAssertEqual(store.usableIdentities.map(\.id), [locked.id])
+        XCTAssertEqual(store.usableBoundIdentity(forHost: "example.com")?.id, locked.id)
+
+        store.isUnlimited = true
+        XCTAssertEqual(store.lockedCount, 0)
+        XCTAssertEqual(store.anchorCertificates.count, 2)
     }
 
     func testChainIsKept() throws {

@@ -1,8 +1,6 @@
 {
   "identifier" : "5E1A7C2B",
-  "nonRenewingSubscriptions" : [
-
-  ],
+  "nonRenewingSubscriptions" : [],
   "products" : [
     {
       "displayPrice" : "14.99",
@@ -23,15 +21,33 @@
       "productID" : "de.example.mtlsbrowser.pro",
       "referenceName" : "Pro",
       "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.0",
+      "familyShareable" : false,
+      "internalID" : "6739104202",
+      "localizations" : [
+        {
+          "description" : "Try all Pro features free for 7 days. No automatic charge.",
+          "displayName" : "7-Day Trial",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Alle Pro-Funktionen 7 Tage kostenlos testen. Keine automatische Abbuchung.",
+          "displayName" : "7 Tage testen",
+          "locale" : "de"
+        }
+      ],
+      "productID" : "de.example.mtlsbrowser.trial7",
+      "referenceName" : "7-Day Trial",
+      "type" : "NonConsumable"
     }
   ],
   "settings" : {
     "_locale" : "de",
     "_storefront" : "DEU"
   },
-  "subscriptionGroups" : [
-
-  ],
+  "subscriptionGroups" : [],
   "version" : {
     "major" : 3,
     "minor" : 0

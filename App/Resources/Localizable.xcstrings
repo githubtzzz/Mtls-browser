@@ -601,6 +601,16 @@
         }
       }
     },
+    "Free for 7 days, no automatic charge. After the trial, Pro features end unless you buy Pro once for %@. Additional certificates and CAs are kept but locked.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 Tage kostenlos, keine automatische Abbuchung. Danach enden die Pro-Funktionen, außer du kaufst Pro einmalig für %@. Zusätzliche Zertifikate und CAs bleiben gespeichert, werden aber gesperrt."
+          }
+        }
+      }
+    },
     "Free version: %lld of %lld used.": {
       "localizations": {
         "de": {
@@ -737,6 +747,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mit %@ sperren"
+          }
+        }
+      }
+    },
+    "Locked": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesperrt"
           }
         }
       }
@@ -1077,6 +1097,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pro ist aktiv. Danke!"
+          }
+        }
+      }
+    },
+    "Pro is not active. Only one client certificate and one custom CA are used. The others stay stored and are unlocked again with Pro.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro ist nicht aktiv. Es werden nur ein Client-Zertifikat und eine eigene CA verwendet. Die übrigen bleiben gespeichert und werden mit Pro wieder freigeschaltet."
+          }
+        }
+      }
+    },
+    "Pro trial until": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro-Test bis"
+          }
+        }
+      }
+    },
+    "Pro trial: %lld days left": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro-Test: noch %lld Tage"
+          }
+        }
+      }
+    },
+    "Pro trial: 1 day left": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro-Test: noch 1 Tag"
           }
         }
       }
@@ -1641,6 +1701,16 @@
         }
       }
     },
+    "Try Pro Free for 7 Days": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 7 Tage kostenlos testen"
+          }
+        }
+      }
+    },
     "Unlimited client certificates": {
       "localizations": {
         "de": {
@@ -1707,6 +1777,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verwenden"
+          }
+        }
+      }
+    },
+    "Use This CA in the Free Version": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese CA in der Gratis-Version verwenden"
+          }
+        }
+      }
+    },
+    "Use This Certificate in the Free Version": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Zertifikat in der Gratis-Version verwenden"
           }
         }
       }
@@ -1791,12 +1881,52 @@
         }
       }
     },
+    "Without Pro only one client certificate is used. The one currently in use will be locked instead.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Pro wird nur ein Client-Zertifikat verwendet. Das bisher verwendete wird dafür gesperrt."
+          }
+        }
+      }
+    },
+    "Without Pro only one custom CA is used. The one currently in use will be locked instead.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Pro wird nur eine eigene CA verwendet. Die bisher verwendete wird dafür gesperrt."
+          }
+        }
+      }
+    },
     "Yes": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Ja"
+          }
+        }
+      }
+    },
+    "Your Pro trial has ended.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Pro-Test ist abgelaufen."
+          }
+        }
+      }
+    },
+    "Your trial has ended. Without Pro, one client certificate and one custom CA are used; the others stay stored and are unlocked again with Pro.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Test ist abgelaufen. Ohne Pro werden ein Client-Zertifikat und eine eigene CA verwendet; die übrigen bleiben gespeichert und werden mit Pro wieder freigeschaltet."
           }
         }
       }

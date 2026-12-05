@@ -10,7 +10,7 @@ iOS-Browser mit **eigenem Speicher für Client-Zertifikate (mTLS)** – unabhän
 - Browser: Tabs, Lesezeichen, Verlauf (90 Tage), Downloads (mit mTLS), Teilen
 - **iPhone und iPad.** Auf dem iPad gibt es eine Leiste oben im Safari-Stil mit Tab-Leiste, Querformat, Split View und Stage Manager sowie Tastaturkürzel: ⌘T, ⌘W, ⌘L, ⌘R, ⌘[ / ⌘], ⌃Tab. Halte ⌘ gedrückt, um die Übersicht zu sehen.
 - Deutsch und Englisch, ab iOS 17
-- **Gratis mit Pro-Einmalkauf** (kein Abo): Die Gratis-Version verwaltet ein Client-Zertifikat und eine eigene CA, Pro hebt die Grenzen auf
+- **Gratis mit Pro-Einmalkauf** (kein Abo), Pro **7 Tage kostenlos testbar**: Die Gratis-Version nutzt ein Client-Zertifikat und eine eigene CA, Pro hebt die Grenzen auf
 
 ## Projekt aufsetzen (Mac)
 
@@ -61,14 +61,21 @@ python3 tools/mtls-test-server.py --dir tools/out --port 8443
 
 WebKit fragt für jede neue TLS-Verbindung (Hauptseite, Sub-Resources, XHR, Downloads) über `webView(_:respondTo:)` bzw. `download(_:didReceive:)` nach. Der `AuthenticationHandler` antwortet mit einer `URLCredential(identity:certificates:persistence: .none)`. Gleichzeitige Anfragen für denselben Host werden zu **einer** Abfrage zusammengefasst.
 
-## Pro-Kauf (In-App-Kauf)
+## Pro-Kauf und Testphase (In-App-Käufe)
 
-- Ein einziges Produkt vom Typ **Nicht verbrauchbar** (Non-Consumable), Produkt-ID `<Bundle-ID>.pro` (Einstellung `PRO_PRODUCT_ID` in `Config/Base.xcconfig`, landet als `MTLSProProductID` in der Info.plist).
-- Die Gratis-Grenzen greifen nur beim **Hinzufügen**. Was bereits importiert ist, funktioniert weiter, auch nach einer Erstattung.
-- **Lokal testen ohne App Store Connect:** Das Schema nutzt beim Ausführen `Config/Products.storekit`. Käufe laufen dann gegen Xcodes lokalen StoreKit-Test (Debug → StoreKit → Manage Transactions zum Erstatten oder Zurücksetzen). Ändert sich die Bundle-ID, muss die `productID` in `Products.storekit` mitgeändert werden.
-- Die Unit-Tests prüfen Kauf und Erstattung mit `SKTestSession`.
+- **Pro:** Typ **Nicht verbrauchbar** (Non-Consumable), Produkt-ID `<Bundle-ID>.pro` (`PRO_PRODUCT_ID` in `Config/Base.xcconfig`, in der Info.plist als `MTLSProProductID`).
+- **Testphase:** zweiter Nicht-verbrauchbarer Kauf zum Preis **0**, Produkt-ID `<Bundle-ID>.trial7` (`TRIAL_PRODUCT_ID`). Apple schreibt den Namen „7-Day Trial“ vor (deutsch „7 Tage testen“, Richtlinie 3.1.1). Die 7 Tage zählen ab dem Kaufdatum der Transaktion. Damit hängt der Test an der Apple-ID und startet nach einer Neuinstallation nicht neu. Vor dem Start nennt die Bezahlseite Dauer, Folgen und Preis.
+- **Ohne Pro** (nie gekauft, Test abgelaufen oder erstattet) gilt:
+  - Hinzufügen ist auf ein Client-Zertifikat und eine eigene CA begrenzt.
+  - Verwendet werden nur **ein** Zertifikat und **eine** CA: standardmäßig die ältesten, sonst die in der Detailansicht gewählten.
+  - Die übrigen bleiben gespeichert und sind als „Gesperrt“ markiert. Sie werden nicht angeboten oder zum Vertrauen genutzt und sind nach dem Kauf sofort wieder aktiv.
+- **Lokal testen ohne App Store Connect:** Das Schema nutzt beim Ausführen `Config/Products.storekit`. Unter Debug → StoreKit → Manage Transactions lassen sich Käufe löschen oder erstatten. Ändert sich die Bundle-ID, müssen die `productID`s in `Products.storekit` mitgeändert werden.
+- Die Unit-Tests prüfen Kauf, Erstattung, Test-Start, Testdauer und das Sperren mit `SKTestSession`.
 - In UI-Tests spricht die App nicht mit StoreKit; mit dem Startargument `-uiTestingPro` erscheint sie als Pro.
-- **App Store Connect:** In-App-Kauf mit derselben ID anlegen (Preis z. B. 14,99 €, Familienfreigabe an), Screenshot der Bezahlseite für die Prüfung hochladen und den Kauf zusammen mit der ersten App-Version einreichen. Für Tests auf dem Gerät per TestFlight genügt ein Sandbox-Account.
+- **App Store Connect:**
+  - Beide In-App-Käufe mit denselben IDs anlegen: Pro z. B. für 14,99 € mit Familienfreigabe, den Test für 0 €.
+  - Einen Screenshot der Bezahlseite für die Prüfung hochladen.
+  - Beide Käufe zusammen mit der ersten App-Version einreichen.
 
 ## Bekannte Einschränkungen
 

@@ -21,13 +21,19 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    if purchases.isPro {
+                    if purchases.isPurchased {
                         Label("Pro is active", systemImage: "checkmark.seal.fill")
                     } else {
+                        if purchases.isTrialActive, let end = purchases.trialEndDate {
+                            LabeledContent("Pro trial until", value: end.formatted(date: .abbreviated, time: .shortened))
+                        } else if purchases.trialHasEnded {
+                            Text("Your Pro trial has ended.").foregroundStyle(.secondary)
+                        }
                         Button {
                             showPaywall = true
                         } label: {
-                            LabeledContent("Upgrade to Pro", value: purchases.product?.displayPrice ?? "")
+                            LabeledContent(purchases.canStartTrial ? LocalizedStringKey("Try Pro Free for 7 Days") : LocalizedStringKey("Upgrade to Pro"),
+                                           value: purchases.canStartTrial ? "" : (purchases.product?.displayPrice ?? ""))
                         }
                         LabeledContent("Client certificates", value: "\(store.identities.count) / \(ProLimit.clientCertificates.freeAllowance)")
                         LabeledContent("Custom CAs", value: "\(store.trustAnchors.count) / \(ProLimit.trustAnchors.freeAllowance)")

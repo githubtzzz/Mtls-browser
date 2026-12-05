@@ -39,6 +39,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         MTLSProProductID: $(PRO_PRODUCT_ID)
+        MTLSTrialProductID: $(TRIAL_PRODUCT_ID)
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, de]
         UILaunchScreen: {}

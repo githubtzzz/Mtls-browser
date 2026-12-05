@@ -31,6 +31,7 @@ struct RootView: View {
                     appLock.lock()
                     browser.saveTabs()
                 case .active:
+                    purchases.updateState()
                     Task { await appLock.authenticate() }
                 default:
                     break

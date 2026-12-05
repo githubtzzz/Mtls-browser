@@ -56,18 +56,18 @@ final class AuthenticationHandler {
 
         await appLock.waitUntilUnlocked()
 
-        if let bound = store.boundIdentity(forHost: hostKey) {
+        if let bound = store.usableBoundIdentity(forHost: hostKey) {
             return present(bound, for: hostKey)
         }
         if let decision = sessionDecisions[hostKey] {
-            if let fingerprint = decision, let identity = store.identity(withFingerprint: fingerprint) {
+            if let fingerprint = decision, let identity = store.usableIdentity(withFingerprint: fingerprint) {
                 return present(identity, for: hostKey)
             }
             if decision == nil {
                 return (.performDefaultHandling, nil)
             }
         }
-        guard !store.identities.isEmpty else {
+        guard !store.usableIdentities.isEmpty else {
             return (.performDefaultHandling, nil)
         }
 
@@ -75,7 +75,7 @@ final class AuthenticationHandler {
         if let running = pending[hostKey] {
             decision = await running.value
         } else {
-            let split = IdentityMatcher.partition(store.identities, acceptedIssuers: space.distinguishedNames ?? [])
+            let split = IdentityMatcher.partition(store.usableIdentities, acceptedIssuers: space.distinguishedNames ?? [])
             let task = Task { @MainActor in
                 await self.prompts.ask(hostKey: hostKey, matching: split.matching, others: split.others)
             }
@@ -87,7 +87,7 @@ final class AuthenticationHandler {
 
         switch decision {
         case .use(let fingerprint, _):
-            guard let identity = store.identity(withFingerprint: fingerprint) else {
+            guard let identity = store.usableIdentity(withFingerprint: fingerprint) else {
                 return (.performDefaultHandling, nil)
             }
             return present(identity, for: hostKey)

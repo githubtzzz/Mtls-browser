@@ -32,6 +32,10 @@ final class AppEnvironment {
             ? PurchaseManager(forcedPro: ProcessInfo.processInfo.arguments.contains("-uiTestingPro"))
             : PurchaseManager()
         importer = ImportCoordinator(store: store, purchases: purchases)
+        store.isUnlimited = purchases.isPro
+        purchases.onProChange = { [weak store] isPro in
+            if store?.isUnlimited != isPro { store?.isUnlimited = isPro }
+        }
         downloads.onImportableDownload = { [weak importer] url in
             importer?.handle(url: url)
         }

@@ -8,5 +8,7 @@ CURRENT_PROJECT_VERSION = 1
 
 // In-app purchase "Pro" (non-consumable). Must match App Store Connect and Config/Products.storekit.
 PRO_PRODUCT_ID = $(PRODUCT_BUNDLE_IDENTIFIER).pro
+// Free 7-day trial (non-consumable at price 0, named "7-Day Trial", App Store guideline 3.1.1).
+TRIAL_PRODUCT_ID = $(PRODUCT_BUNDLE_IDENTIFIER).trial7
 
 #include? "Local.xcconfig"

@@ -2,7 +2,11 @@ import Foundation
 import Observation
 import StoreKit
 
-/// Handles the one-time "Pro" in-app purchase (non-consumable, no subscription).
+/// Handles the one-time "Pro" purchase and the free 7-day trial.
+///
+/// Both are non-consumable products: Pro (paid) and "7-Day Trial" (free, App Store
+/// guideline 3.1.1). The trial's start is the transaction's purchase date, so it is tied
+/// to the Apple Account and does not restart after reinstalling the app.
 @MainActor
 @Observable
 final class PurchaseManager {
@@ -13,46 +17,121 @@ final class PurchaseManager {
         case failed(String)
     }
 
-    private(set) var isPro: Bool
+    /// Pro was bought.
+    private(set) var isPurchased: Bool
+    /// When the free trial was started, if ever.
+    private(set) var trialStartedAt: Date?
+    /// Bought or in the trial. Everything that gates features looks at this.
+    private(set) var isPro: Bool = false
+
     private(set) var product: Product?
-    private(set) var isLoadingProduct = false
+    private(set) var trialProduct: Product?
+    private(set) var isLoadingProducts = false
     private(set) var isPurchasing = false
     private(set) var productUnavailable = false
 
     let productID: String
+    let trialProductID: String
+
+    /// Called whenever `isPro` changes (used to lock/unlock certificates).
+    @ObservationIgnored var onProChange: ((Bool) -> Void)?
 
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
+    @ObservationIgnored private var expiryTask: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
-    private static let cacheKey = "proUnlocked"
+    @ObservationIgnored private let forced: Bool
+    private static let purchasedKey = "proUnlocked"
+    private static let trialKey = "proTrialStartedAt"
 
-    /// Product ID from Info.plist (`MTLSProProductID`, set via `PRO_PRODUCT_ID` in the xcconfig).
-    static var defaultProductID: String {
-        if let id = Bundle.main.object(forInfoDictionaryKey: "MTLSProProductID") as? String, !id.isEmpty {
-            return id
-        }
-        return (Bundle.main.bundleIdentifier ?? "de.example.mtlsbrowser") + ".pro"
+    nonisolated static var defaultProductID: String {
+        infoValue("MTLSProProductID") ?? (Bundle.main.bundleIdentifier ?? "de.example.mtlsbrowser") + ".pro"
+    }
+
+    nonisolated static var defaultTrialProductID: String {
+        infoValue("MTLSTrialProductID") ?? (Bundle.main.bundleIdentifier ?? "de.example.mtlsbrowser") + ".trial7"
+    }
+
+    nonisolated private static func infoValue(_ key: String) -> String? {
+        guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String, !value.isEmpty else { return nil }
+        return value
     }
 
     /// - Parameter forcedPro: fixed state without StoreKit (UI tests, previews).
     init(productID: String = PurchaseManager.defaultProductID,
+         trialProductID: String = PurchaseManager.defaultTrialProductID,
          defaults: UserDefaults = .standard,
          forcedPro: Bool? = nil,
          autoStart: Bool = true) {
         self.productID = productID
+        self.trialProductID = trialProductID
         self.defaults = defaults
-        // The cached value avoids a flash of "free" UI on launch; StoreKit is the source of truth.
-        isPro = forcedPro ?? defaults.bool(forKey: Self.cacheKey)
-        if forcedPro == nil, autoStart {
+        forced = forcedPro != nil
+        if let forcedPro {
+            isPurchased = forcedPro
+            trialStartedAt = nil
+        } else {
+            // Cached values avoid a flash of "free" UI on launch; StoreKit is the source of truth.
+            isPurchased = defaults.bool(forKey: Self.purchasedKey)
+            trialStartedAt = defaults.object(forKey: Self.trialKey) as? Date
+        }
+        updateState()
+        if !forced, autoStart {
             start()
         }
+    }
+
+    // MARK: State
+
+    var isTrialActive: Bool {
+        !isPurchased && FreeTierPolicy.isTrialActive(startedAt: trialStartedAt)
+    }
+
+    /// The trial can be started once per Apple Account.
+    var canStartTrial: Bool {
+        !isPurchased && trialStartedAt == nil && trialProduct != nil
+    }
+
+    var trialHasEnded: Bool {
+        !isPurchased && trialStartedAt != nil && !isTrialActive
+    }
+
+    var trialDaysLeft: Int {
+        FreeTierPolicy.trialDaysLeft(startedAt: trialStartedAt)
+    }
+
+    var trialEndDate: Date? {
+        trialStartedAt.map(FreeTierPolicy.trialEnd(startedAt:))
     }
 
     func allowsAdding(_ limit: ProLimit, existing: Int) -> Bool {
         FreeTierPolicy.allowsAdding(limit, existing: existing, isPro: isPro)
     }
 
+    /// Re-evaluates the trial (call when the app becomes active).
+    func updateState() {
+        let value = isPurchased || FreeTierPolicy.isTrialActive(startedAt: trialStartedAt)
+        if value != isPro {
+            isPro = value
+        }
+        onProChange?(value)
+        scheduleTrialExpiry()
+    }
+
+    private func scheduleTrialExpiry() {
+        expiryTask?.cancel()
+        guard isTrialActive, let end = trialEndDate else { return }
+        let delay = max(1, end.timeIntervalSinceNow + 1)
+        expiryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.updateState()
+        }
+    }
+
+    // MARK: StoreKit
+
     func start() {
-        guard updatesTask == nil else { return }
+        guard !forced, updatesTask == nil else { return }
         updatesTask = Task { [weak self] in
             for await update in Transaction.updates {
                 await self?.handle(update)
@@ -60,16 +139,18 @@ final class PurchaseManager {
         }
         Task {
             await refreshEntitlements()
-            await loadProduct()
+            await loadProducts()
         }
     }
 
-    func loadProduct() async {
-        guard product == nil, !isLoadingProduct else { return }
-        isLoadingProduct = true
-        defer { isLoadingProduct = false }
+    func loadProducts() async {
+        guard !forced, product == nil || trialProduct == nil, !isLoadingProducts else { return }
+        isLoadingProducts = true
+        defer { isLoadingProducts = false }
         do {
-            product = try await Product.products(for: [productID]).first
+            let products = try await Product.products(for: [productID, trialProductID])
+            product = products.first { $0.id == productID }
+            trialProduct = products.first { $0.id == trialProductID }
             productUnavailable = product == nil
         } catch {
             productUnavailable = true
@@ -77,23 +158,38 @@ final class PurchaseManager {
     }
 
     func refreshEntitlements() async {
-        var unlocked = false
+        guard !forced else { return }
+        var purchased = false
+        var trialStart: Date?
         for await result in Transaction.currentEntitlements {
-            if case .verified(let transaction) = result,
-               transaction.productID == productID,
-               transaction.revocationDate == nil {
-                unlocked = true
+            guard case .verified(let transaction) = result, transaction.revocationDate == nil else { continue }
+            if transaction.productID == productID {
+                purchased = true
+            } else if transaction.productID == trialProductID {
+                trialStart = transaction.originalPurchaseDate
             }
         }
-        setPro(unlocked)
+        isPurchased = purchased
+        trialStartedAt = trialStart
+        defaults.set(purchased, forKey: Self.purchasedKey)
+        defaults.set(trialStart, forKey: Self.trialKey)
+        updateState()
     }
 
     func purchase() async -> PurchaseOutcome {
-        if product == nil {
+        await buy { $0.product }
+    }
+
+    func startTrial() async -> PurchaseOutcome {
+        await buy { $0.trialProduct }
+    }
+
+    private func buy(_ pick: (PurchaseManager) -> Product?) async -> PurchaseOutcome {
+        if pick(self) == nil {
             productUnavailable = false
-            await loadProduct()
+            await loadProducts()
         }
-        guard let product else {
+        guard let product = pick(self) else {
             return .failed(String(localized: "The App Store is not reachable right now. Please try again later."))
         }
         isPurchasing = true
@@ -128,7 +224,7 @@ final class PurchaseManager {
             return error.localizedDescription
         }
         await refreshEntitlements()
-        return isPro
+        return isPurchased
             ? String(localized: "Pro was restored.")
             : String(localized: "No Pro purchase was found for this Apple Account.")
     }
@@ -138,10 +234,5 @@ final class PurchaseManager {
             await transaction.finish()
         }
         await refreshEntitlements()
-    }
-
-    private func setPro(_ value: Bool) {
-        if isPro != value { isPro = value }
-        defaults.set(value, forKey: Self.cacheKey)
     }
 }

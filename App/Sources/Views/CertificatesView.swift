@@ -12,6 +12,12 @@ struct CertificatesView: View {
     var body: some View {
         NavigationStack {
             List {
+                if store.lockedCount > 0 {
+                    Section {
+                        Label("Pro is not active. Only one client certificate and one custom CA are used. The others stay stored and are unlocked again with Pro.", systemImage: "lock")
+                        Button("Unlock Pro") { importer.paywall = .clientCertificates }
+                    }
+                }
                 Section {
                     if store.identities.isEmpty {
                         Text("No client certificates. Import a .p12 or .pfx file.")
@@ -21,7 +27,7 @@ struct CertificatesView: View {
                         NavigationLink {
                             IdentityDetailView(identityID: identity.id)
                         } label: {
-                            IdentityRow(identity: identity)
+                            IdentityRow(identity: identity, locked: !store.isUsable(identity))
                         }
                     }
                 } header: {
@@ -29,7 +35,7 @@ struct CertificatesView: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Stored in this app's keychain on this device only. They are not synced or shared with other apps.")
-                        if !purchases.isPro {
+                        if !purchases.isPro && store.lockedCount == 0 {
                             Text("Free version: \(store.identities.count) of \(ProLimit.clientCertificates.freeAllowance) used.")
                         }
                     }
@@ -45,7 +51,10 @@ struct CertificatesView: View {
                             TrustAnchorDetailView(anchorID: anchor.id)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(anchor.certificate.subject.shortDisplay).font(.headline)
+                                HStack {
+                                    Text(anchor.certificate.subject.shortDisplay).font(.headline)
+                                    if !store.isUsable(anchor) { LockedBadge() }
+                                }
                                 ExpiryText(certificate: anchor.certificate)
                                     .font(.caption)
                             }
@@ -56,7 +65,7 @@ struct CertificatesView: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Server certificates issued by these CAs are trusted in this app, in addition to the system CAs.")
-                        if !purchases.isPro {
+                        if !purchases.isPro && store.lockedCount == 0 {
                             Text("Free version: \(store.trustAnchors.count) of \(ProLimit.trustAnchors.freeAllowance) used.")
                         }
                     }
@@ -123,12 +132,24 @@ struct CertificatesView: View {
     }
 }
 
+struct LockedBadge: View {
+    var body: some View {
+        Label("Locked", systemImage: "lock.fill")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+    }
+}
+
 struct IdentityRow: View {
     let identity: ClientIdentity
+    var locked = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(identity.displayName).font(.headline)
+            HStack {
+                Text(identity.displayName).font(.headline)
+                if locked { LockedBadge() }
+            }
             Text(identity.certificate.issuer.shortDisplay)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -234,6 +255,13 @@ struct IdentityDetailView: View {
     var body: some View {
         if let identity = store.identity(withFingerprint: identityID) {
             Form {
+                if !store.isUsable(identity) {
+                    Section {
+                        Button("Use This Certificate in the Free Version") { store.useInFreeVersion(identity) }
+                    } footer: {
+                        Text("Without Pro only one client certificate is used. The one currently in use will be locked instead.")
+                    }
+                }
                 Section("Name") {
                     TextField("Name", text: $name)
                         .onSubmit { store.rename(identity, to: name) }
@@ -301,6 +329,13 @@ struct TrustAnchorDetailView: View {
     var body: some View {
         if let anchor = store.trustAnchors.first(where: { $0.id == anchorID }) {
             Form {
+                if !store.isUsable(anchor) {
+                    Section {
+                        Button("Use This CA in the Free Version") { store.useInFreeVersion(anchor) }
+                    } footer: {
+                        Text("Without Pro only one custom CA is used. The one currently in use will be locked instead.")
+                    }
+                }
                 CertificateDetailsSection(certificate: anchor.certificate)
                 Section {
                     Button("Remove CA", role: .destructive) { confirmDelete = true }

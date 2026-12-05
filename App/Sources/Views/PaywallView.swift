@@ -13,12 +13,16 @@ struct PaywallView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     header
-                    if purchases.isPro {
+                    if purchases.isPurchased {
                         Label("Pro is active. Thank you!", systemImage: "checkmark.seal.fill")
                             .font(.headline)
                             .foregroundStyle(.green)
                     } else {
+                        trialStatus
                         features
+                        if purchases.canStartTrial {
+                            trialButton
+                        }
                         buyButton
                         Button("Restore Purchases") {
                             Task { alert = await purchases.restore() }
@@ -36,7 +40,7 @@ struct PaywallView: View {
                     Button(purchases.isPro ? LocalizedStringKey("Done") : LocalizedStringKey("Not Now")) { onClose() }
                 }
             }
-            .task { await purchases.loadProduct() }
+            .task { await purchases.loadProducts() }
             .alert(alert ?? "", isPresented: Binding(get: { alert != nil }, set: { if !$0 { alert = nil } })) {
                 Button("OK") { alert = nil }
             }
@@ -79,30 +83,79 @@ struct PaywallView: View {
     }
 
     @ViewBuilder
-    private var buyButton: some View {
-        if let product = purchases.product {
+    private var trialStatus: some View {
+        if purchases.isTrialActive {
+            Label(trialDaysText, systemImage: "hourglass")
+                .font(.headline)
+        } else if purchases.trialHasEnded {
+            Text("Your trial has ended. Without Pro, one client certificate and one custom CA are used; the others stay stored and are unlocked again with Pro.")
+                .font(.callout)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var trialDaysText: String {
+        let days = purchases.trialDaysLeft
+        return days == 1
+            ? String(localized: "Pro trial: 1 day left")
+            : String(localized: "Pro trial: \(days) days left")
+    }
+
+    private var trialButton: some View {
+        VStack(spacing: 8) {
             Button {
-                Task { await buy() }
+                Task { await run { await purchases.startTrial() } }
             } label: {
-                Group {
-                    if purchases.isPurchasing {
-                        ProgressView()
-                    } else {
-                        Text("Buy for \(product.displayPrice)")
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
+                Text("Try Pro Free for 7 Days")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
             .disabled(purchases.isPurchasing)
+            Text(trialDisclosure)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var trialDisclosure: String {
+        let price = purchases.product?.displayPrice ?? "–"
+        return String(localized: "Free for 7 days, no automatic charge. After the trial, Pro features end unless you buy Pro once for \(price). Additional certificates and CAs are kept but locked.")
+    }
+
+    @ViewBuilder
+    private var buyButton: some View {
+        if let product = purchases.product {
+            if purchases.canStartTrial {
+                Button("Buy for \(product.displayPrice)") {
+                    Task { await run { await purchases.purchase() } }
+                }
+                .disabled(purchases.isPurchasing)
+            } else {
+                Button {
+                    Task { await run { await purchases.purchase() } }
+                } label: {
+                    Group {
+                        if purchases.isPurchasing {
+                            ProgressView()
+                        } else {
+                            Text("Buy for \(product.displayPrice)")
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(purchases.isPurchasing)
+            }
         } else if purchases.productUnavailable {
             VStack(spacing: 8) {
                 Text("The App Store is not reachable right now. Please try again later.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                 Button("Try Again") {
-                    Task { await buy() }
+                    Task { await purchases.loadProducts() }
                 }
             }
         } else {
@@ -122,8 +175,8 @@ struct PaywallView: View {
         .multilineTextAlignment(.center)
     }
 
-    private func buy() async {
-        switch await purchases.purchase() {
+    private func run(_ action: () async -> PurchaseManager.PurchaseOutcome) async {
+        switch await action() {
         case .purchased, .cancelled:
             break
         case .pending:
