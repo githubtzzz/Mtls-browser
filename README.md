@@ -30,7 +30,7 @@ open MTLSBrowser.xcodeproj
 **Unit-Tests:** In Xcode mit ⌘U oder automatisch per GitHub Actions bei jedem Push (`.github/workflows/ci.yml`).
 Die Test-Zertifikate liegen in `Tests/Fixtures` und werden von `tools/make-test-certs.sh` erzeugt.
 
-**Screenshots:** Ein UI-Test (`Tests/UI/ScreenshotTests.swift`) erstellt auf iPhone- und iPad-Simulator Screenshots der Hauptansichten. Die CI lädt sie als Artefakt `screenshots` hoch.
+**Screenshots:** Ein UI-Test (`Tests/UI/ScreenshotTests.swift`) erstellt auf iPhone- und iPad-Simulator Screenshots der Hauptansichten. Die CI lädt sie als Artefakt `screenshots` hoch und schreibt sie zusätzlich verkleinert als Base64 zwischen `=====BEGIN-SCREENSHOT` und `=====END-SCREENSHOT` ins Log.
 
 **Übersetzungen:** `python3 tools/l10n/gen_catalog.py` liest alle UI-Texte aus dem Code und erzeugt `Localizable.xcstrings`. Die deutschen Texte stehen im Skript. Alternativ lassen sie sich direkt im String Catalog in Xcode pflegen.
 
@@ -76,6 +76,24 @@ WebKit fragt für jede neue TLS-Verbindung (Hauptseite, Sub-Resources, XHR, Down
   - Beide In-App-Käufe mit denselben IDs anlegen: Pro z. B. für 14,99 € mit Familienfreigabe, den Test für 0 €.
   - Einen Screenshot der Bezahlseite für die Prüfung hochladen.
   - Beide Käufe zusammen mit der ersten App-Version einreichen.
+
+## Pro-Funktionen
+
+| Funktion | Kurz erklärt | Code |
+|---|---|---|
+| **Regeln pro Website** | Muster wie `intranet.firma.de`, `*.firma.de` oder `git.firma.de:8443` mit festem Zertifikat oder „kein Zertifikat“. Die genaueste Regel gewinnt: genauer Host vor Platzhalter, längerer vor kürzerem Platzhalter, mit Port vor ohne. `*.firma.de` gilt für alle Subdomains, aber nicht für `firma.de` selbst. | `Pro/SiteRulePattern.swift`, `Pro/SiteConfigStore.swift` |
+| **Profile** | Jedes Profil hat einen eigenen `WKWebsiteDataStore(forIdentifier:)`, also eigene Cookies und Logins und getrennte TLS-Verbindungen. Optional gibt es ein festes Zertifikat pro Profil. Öffnen über „…“ → „Neuer Tab in Profil“. | `BrowserModel.swift`, `Views/ProViews.swift` |
+| **iCloud-Sync** | Synchronisiert Einstellungen, Regeln, Profile, gemerkte Zuordnungen und Zertifikatsnamen über iCloud Key-Value Storage. Der neueste Stand gewinnt; beim Einschalten werden beide Seiten zusammengeführt. Cookies werden nicht synchronisiert. | `Pro/SyncService.swift`, `Pro/SyncSnapshot.swift` |
+| **Schlüssel über iCloud-Schlüsselbund** | Pro Zertifikat einschaltbar: Die Identität wird mit `kSecAttrSynchronizable` und `WhenUnlocked` neu gespeichert, also Ende-zu-Ende-verschlüsselt von Apple. Ohne diesen Schalter verlässt kein Schlüssel das Gerät. | `IdentityKeychain.setSynchronized` |
+| **Ablauf-Erinnerung** | Lokale Mitteilung 14 Tage vor Ablauf um 9 Uhr (bzw. 1 Tag vorher, falls das schon vorbei ist). | `Pro/ExpiryNotifier.swift` |
+
+Reihenfolge bei einer Zertifikatsanfrage: Profil-Zertifikat → genaueste Regel → gemerkte Zuordnung → Nachfrage. Ohne Pro greifen nur die gemerkten Zuordnungen und die Nachfrage. Profiltabs öffnen dann im Standardprofil.
+
+**MDM (Managed App Configuration):**
+- `DisableICloudSync` (Bool) schaltet die iCloud-Synchronisierung ab.
+- `DisableKeySync` (Bool) blendet den Schlüssel-Sync aus.
+
+**Für Gerätebuilds:** Das Projekt enthält die iCloud-Berechtigung (Key-Value Storage). Mit automatischer Signierung legt Xcode die Fähigkeit selbst an. Sonst im Developer-Portal „iCloud“ für die App-ID aktivieren.
 
 ## Bekannte Einschränkungen
 
