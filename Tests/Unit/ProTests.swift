@@ -106,7 +106,11 @@ final class PurchaseManagerTests: XCTestCase {
         // A refund revokes the entitlement.
         let transaction = try XCTUnwrap(session.allTransactions().first)
         try session.refundTransaction(identifier: transaction.identifier)
-        await manager.refreshEntitlements()
+        // The refund reaches the entitlements asynchronously.
+        for _ in 0..<40 where manager.isPro {
+            try await Task.sleep(for: .milliseconds(250))
+            await manager.refreshEntitlements()
+        }
         XCTAssertFalse(manager.isPro)
     }
 

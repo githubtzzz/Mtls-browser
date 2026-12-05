@@ -23,6 +23,21 @@ final class ScreenshotTests: XCTestCase {
         add(attachment)
     }
 
+    /// Taps by coordinate: menus and toolbar items in iOS 26 often refuse the
+    /// "scroll to visible" step that a plain `tap()` performs first.
+    private func tap(_ label: String) {
+        let button = app.buttons[label].firstMatch
+        guard button.waitForExistence(timeout: 5) else {
+            XCTFail("button \(label) not found")
+            return
+        }
+        tapCenter(button)
+    }
+
+    private func tapCenter(_ element: XCUIElement) {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
     func testMainScreens() {
         let address = app.textFields.firstMatch
         let found = address.waitForExistence(timeout: 15)
@@ -33,38 +48,38 @@ final class ScreenshotTests: XCTestCase {
         }
 
         // Certificates sheet via the "…" menu
-        app.buttons["Mehr"].firstMatch.tap()
+        tap("Mehr")
         let certificates = app.buttons["Zertifikate"].firstMatch
         if certificates.waitForExistence(timeout: 5) {
-            certificates.tap()
+            tapCenter(certificates)
             sleep(1)
             snapshot("02-certificates")
-            app.buttons["Fertig"].firstMatch.tap()
+            tap("Fertig")
         }
 
         // Load a page
-        address.tap()
+        tapCenter(address)
         address.typeText("example.com\n")
         sleep(5)
         snapshot("03-page")
 
         // Second tab, then tab overview
-        app.buttons["Mehr"].firstMatch.tap()
+        tap("Mehr")
         let newTab = app.buttons["Neuer Tab"].firstMatch
         if newTab.waitForExistence(timeout: 5) {
-            newTab.tap()
+            tapCenter(newTab)
             sleep(1)
             snapshot("04-new-tab")
         }
-        app.buttons["Tabs"].firstMatch.tap()
+        tap("Tabs")
         sleep(1)
         snapshot("05-tabs")
-        app.buttons["Fertig"].firstMatch.tap()
+        tap("Fertig")
 
-        app.buttons["Mehr"].firstMatch.tap()
+        tap("Mehr")
         let settings = app.buttons["Einstellungen"].firstMatch
         if settings.waitForExistence(timeout: 5) {
-            settings.tap()
+            tapCenter(settings)
             sleep(1)
             snapshot("06-settings")
         }
