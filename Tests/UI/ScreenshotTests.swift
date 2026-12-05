@@ -76,7 +76,7 @@ final class ScreenshotTests: XCTestCase {
         let found = app.textFields["addressField"].waitForExistence(timeout: 15)
         sleep(1)
         snapshot("07-landscape")
-        XCTAssertTrue(found)
+        XCTAssertTrue(found, "address field not found:\n\(app.debugDescription)")
         XCUIDevice.shared.orientation = .portrait
     }
 }

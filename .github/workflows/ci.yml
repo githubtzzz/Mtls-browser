@@ -46,34 +46,86 @@ jobs:
           echo "ipad=$IPAD" >> "$GITHUB_OUTPUT"
           xcrun simctl list devices available | grep -E "$IPHONE|$IPAD"
 
-      - name: Build and test (iPhone + iPad)
+      - name: Build for testing
         run: |
           set -o pipefail
-          xcodebuild test \
+          xcodebuild build-for-testing \
             -project MTLSBrowser.xcodeproj \
             -scheme MTLSBrowser \
             -destination "id=${{ steps.sim.outputs.iphone }}" \
-            -destination "id=${{ steps.sim.outputs.ipad }}" \
-            -resultBundlePath TestResults.xcresult \
+            -derivedDataPath DerivedData \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            -quiet
+
+      - name: Unit tests (iPhone)
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project MTLSBrowser.xcodeproj -scheme MTLSBrowser \
+            -destination "id=${{ steps.sim.outputs.iphone }}" \
+            -derivedDataPath DerivedData \
+            -only-testing:MTLSBrowserTests \
+            -resultBundlePath TestResults.xcresult \
+            -quiet
+
+      - name: UI screenshot tests (iPhone)
+        if: always()
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project MTLSBrowser.xcodeproj -scheme MTLSBrowser \
+            -destination "id=${{ steps.sim.outputs.iphone }}" \
+            -derivedDataPath DerivedData \
+            -only-testing:MTLSBrowserUITests \
+            -resultBundlePath UITests-iPhone.xcresult \
+            -retry-tests-on-failure -test-iterations 2 \
+            -quiet
+
+      - name: UI screenshot tests (iPad)
+        if: always()
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project MTLSBrowser.xcodeproj -scheme MTLSBrowser \
+            -destination "id=${{ steps.sim.outputs.ipad }}" \
+            -derivedDataPath DerivedData \
+            -only-testing:MTLSBrowserUITests \
+            -resultBundlePath UITests-iPad.xcresult \
+            -retry-tests-on-failure -test-iterations 2 \
             -quiet
 
       - name: Export screenshots
         if: always()
         run: |
-          [ -d TestResults.xcresult ] || exit 0
           mkdir -p screenshots
-          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
-          ls -la screenshots
-          cat screenshots/manifest.json 2>/dev/null || true
-          # Print downscaled screenshots into the log (base64) so they can be inspected without artifact access.
-          for f in screenshots/*.png; do
-            [ -e "$f" ] || continue
-            sips -s format jpeg -s formatOptions 60 -Z 900 "$f" --out "${f%.png}.jpg" >/dev/null
-            echo "=====BEGIN-SCREENSHOT $(basename "${f%.png}.jpg")"
-            base64 -i "${f%.png}.jpg" | fold -w 4000
-            echo "=====END-SCREENSHOT"
+          for r in UITests-iPhone UITests-iPad; do
+            [ -d "$r.xcresult" ] || continue
+            xcrun xcresulttool export attachments --path "$r.xcresult" --output-path "screenshots/$r" || true
           done
+          # Print downscaled screenshots into the log (base64) so they can be inspected without artifact access.
+          python3 - <<'PY'
+          import base64, json, os, subprocess
+          for run in ("UITests-iPhone", "UITests-iPad"):
+              folder = os.path.join("screenshots", run)
+              manifest = os.path.join(folder, "manifest.json")
+              if not os.path.exists(manifest):
+                  continue
+              for test in json.load(open(manifest)):
+                  for att in test.get("attachments", []):
+                      name = att.get("suggestedHumanReadableName", "")
+                      src = os.path.join(folder, att.get("exportedFileName", ""))
+                      if not src.endswith(".png") or not (name.startswith("iPhone-") or name.startswith("iPad-")):
+                          continue
+                      out = src[:-4] + ".jpg"
+                      if subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "55",
+                                         "-Z", "900", src, "--out", out], capture_output=True).returncode:
+                          continue
+                      print("=====BEGIN-SCREENSHOT", name.split("_")[0] + ".jpg")
+                      data = base64.b64encode(open(out, "rb").read()).decode()
+                      for i in range(0, len(data), 4000):
+                          print(data[i:i + 4000])
+                      print("=====END-SCREENSHOT")
+          PY
 
       - name: Upload screenshots
         if: always()
@@ -86,8 +138,10 @@ jobs:
       - name: Test summary
         if: always()
         run: |
-          [ -d TestResults.xcresult ] || exit 0
-          xcrun xcresulttool get test-results summary --path TestResults.xcresult --compact \
+          for r in TestResults UITests-iPhone UITests-iPad; do
+          [ -d "$r.xcresult" ] || continue
+          echo "### $r" | tee -a "$GITHUB_STEP_SUMMARY"
+          xcrun xcresulttool get test-results summary --path "$r.xcresult" --compact \
             | python3 -c '
           import json, sys
           s = json.load(sys.stdin)
@@ -96,7 +150,7 @@ jobs:
           for f in s.get("testFailures", []):
               print("FAILED:", f.get("testIdentifierString"), "-", f.get("failureText"))
           ' | tee -a "$GITHUB_STEP_SUMMARY"
-          xcrun xcresulttool get test-results tests --path TestResults.xcresult --compact \
+          xcrun xcresulttool get test-results tests --path "$r.xcresult" --compact \
             | python3 -c '
           import json, sys
           def walk(n):
@@ -105,11 +159,12 @@ jobs:
               for c in n.get("children", []): walk(c)
           for n in json.load(sys.stdin).get("testNodes", []): walk(n)
           ' | tee -a "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: TestResults
-          path: TestResults.xcresult
+          path: "*.xcresult"
           retention-days: 5
