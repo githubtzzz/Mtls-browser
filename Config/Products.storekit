@@ -18,7 +18,7 @@
           "locale" : "de"
         }
       ],
-      "productID" : "de.example.mtlsbrowser.pro",
+      "productID" : "app.mutls.ios.pro",
       "referenceName" : "Pro",
       "type" : "NonConsumable"
     },
@@ -38,7 +38,7 @@
           "locale" : "de"
         }
       ],
-      "productID" : "de.example.mtlsbrowser.trial7",
+      "productID" : "app.mutls.ios.trial7",
       "referenceName" : "7-Day Trial",
       "type" : "NonConsumable"
     }

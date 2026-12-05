@@ -35,7 +35,7 @@ struct SettingsView: View {
                             LabeledContent(purchases.canStartTrial ? LocalizedStringKey("Try Pro Free for 7 Days") : LocalizedStringKey("Upgrade to Pro"),
                                            value: purchases.canStartTrial ? "" : (purchases.product?.displayPrice ?? ""))
                         }
-                        LabeledContent("Client certificates", value: "\(store.identities.count) / \(ProLimit.clientCertificates.freeAllowance)")
+                        LabeledContent("Client certificates", value: "\(store.softwareIdentities.count) / \(ProLimit.clientCertificates.freeAllowance)")
                         LabeledContent("Custom CAs", value: "\(store.trustAnchors.count) / \(ProLimit.trustAnchors.freeAllowance)")
                     }
                     Button("Restore Purchases") {

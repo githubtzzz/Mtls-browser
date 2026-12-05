@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-iOS-Browser (iPhone und iPad, ab iOS 17) mit eigenem Speicher für mTLS-Client-Zertifikate. SwiftUI, WKWebView, SwiftData, StoreKit 2. Die README (deutsch) beschreibt Funktionen, Einrichtung und Architektur. Diese Datei sammelt, was man beim Arbeiten am Code wissen muss.
+**Mutls** (Bundle-ID `app.mutls.ios`): iOS-Browser (iPhone und iPad, ab iOS 17) mit eigenem Speicher für mTLS-Client-Zertifikate. SwiftUI, WKWebView, SwiftData, StoreKit 2. Die README (deutsch) beschreibt Funktionen, Einrichtung und Architektur. Diese Datei sammelt, was man beim Arbeiten am Code wissen muss.
 
 ## Bauen und Testen
 
@@ -30,6 +30,7 @@ iOS-Browser (iPhone und iPad, ab iOS 17) mit eigenem Speicher für mTLS-Client-Z
 - Private Schlüssel liegen im App-Schlüsselbund mit `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`.
   - Einzige Ausnahme ist der ausdrückliche, pro Zertifikat einschaltbare iCloud-Schlüsselbund-Sync (`IdentityKeychain.setSynchronized`). Den kann MDM mit `DisableKeySync` sperren.
   - Keychain-Abfragen auf Identitäten, Zertifikate oder Schlüssel brauchen `kSecAttrSynchronizable: kSecAttrSynchronizableAny`, sonst fehlen die synchronisierten Einträge.
+- Hardware-Identitäten (YubiKey/PIV) kommen nur lesend über `TokenKeychain` (Gruppe `com.apple.token`, `ClientIdentity.tokenID`). Sie werden nicht gespeichert, umbenannt, gelöscht oder synchronisiert. In `keychain-access-groups` (`project.yml`) muss die eigene App-Gruppe an erster Stelle bleiben.
 - `URLCredential` immer mit `persistence: .none`. Die Entscheidung trifft `AuthenticationHandler` bei jeder Verbindung.
 - Reihenfolge bei Client-Zertifikat-Anfragen (`AuthenticationHandler.handleClientCertificate`):
   1. Profil-Zertifikat
@@ -47,7 +48,7 @@ iOS-Browser (iPhone und iPad, ab iOS 17) mit eigenem Speicher für mTLS-Client-Z
 - Pro ist ein nicht verbrauchbarer In-App-Kauf (`<Bundle-ID>.pro`), kein Abo.
 - Die Testphase ist ein zweiter Kauf für 0 € (`<Bundle-ID>.trial7`, Name „7-Day Trial“), 7 Tage ab Kaufdatum. Die IDs stehen in `Config/Base.xcconfig` und `Config/Products.storekit`.
 - `PurchaseManager.isPro` ist wahr bei Kauf oder aktivem Test. Änderungen verteilt `onProChange` in `AppEnvironment` an:
-  - `CertificateStore.isUnlimited`: Sperre auf 1 Zertifikat und 1 CA,
+  - `CertificateStore.isUnlimited`: Sperre auf 1 Zertifikat und 1 CA; Hardware-Schlüssel sind ohne Pro gesperrt und zählen nicht zur Grenze (`softwareIdentities`),
   - `SiteConfigStore.isActive`: Regeln und Profile,
   - `SyncService.isPro`.
 - Neue Pro-Funktionen prüfen eines dieser Flags. In der Oberfläche zeigen sie `ProBadge` und öffnen ohne Pro die Bezahlseite (`showPaywall` bzw. `importer.paywall`).

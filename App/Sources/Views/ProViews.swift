@@ -478,3 +478,39 @@ struct KeySyncSection: View {
         }
     }
 }
+
+// MARK: - Hardware keys
+
+/// YubiKey / PIV smart card identities, provided by a CryptoTokenKit smart card extension.
+struct HardwareKeysSection: View {
+    @Environment(CertificateStore.self) private var store
+    @Environment(PurchaseManager.self) private var purchases
+    @Environment(ImportCoordinator.self) private var importer
+
+    var body: some View {
+        Section {
+            if store.hardwareIdentities.isEmpty {
+                Text("No hardware keys found.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(store.hardwareIdentities) { identity in
+                NavigationLink {
+                    IdentityDetailView(identityID: identity.id)
+                } label: {
+                    IdentityRow(identity: identity, locked: !store.isUsable(identity))
+                }
+            }
+            Button("Look for Hardware Keys") { store.reload() }
+            if !purchases.isPro && !store.hardwareIdentities.isEmpty {
+                Button("Unlock Pro") { importer.paywall = .clientCertificates }
+            }
+        } header: {
+            HStack {
+                Text("Hardware Keys (YubiKey)")
+                if !purchases.isPro { ProBadge() }
+            }
+        } footer: {
+            Text("Use a YubiKey or another PIV smart card: install an app with a smart card extension, e.g. Yubico Authenticator, and make the key's certificates available to other apps there. They then appear here. The private key never leaves the hardware key.")
+        }
+    }
+}

@@ -1,8 +1,8 @@
 // Shared build settings. Do not put personal data (Team-ID) here.
 // Copy Local.xcconfig.example to Local.xcconfig and set DEVELOPMENT_TEAM there.
 
-APP_DISPLAY_NAME = mTLS Browser
-PRODUCT_BUNDLE_IDENTIFIER = de.example.mtlsbrowser
+APP_DISPLAY_NAME = Mutls
+PRODUCT_BUNDLE_IDENTIFIER = app.mutls.ios
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
 

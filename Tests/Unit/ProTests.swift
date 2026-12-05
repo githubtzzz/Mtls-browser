@@ -52,8 +52,8 @@ final class FreeTierPolicyTests: XCTestCase {
 
 @MainActor
 final class PurchaseManagerTests: XCTestCase {
-    private static let productID = "de.example.mtlsbrowser.pro"
-    private static let trialID = "de.example.mtlsbrowser.trial7"
+    private static let productID = "app.mutls.ios.pro"
+    private static let trialID = "app.mutls.ios.trial7"
 
     private func makeSession() throws -> SKTestSession {
         let session: SKTestSession

@@ -37,6 +37,11 @@ targets:
       properties:
         # iCloud key-value storage for Pro sync (settings, rules, profiles).
         com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
+        # First entry = the app's own group (default for new items). com.apple.token gives read
+        # access to identities of CryptoTokenKit smart card extensions (YubiKey/PIV).
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)
+          - com.apple.token
     info:
       path: App/Info.plist
       properties:
@@ -87,7 +92,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: de.example.mtlsbrowser.tests
+        PRODUCT_BUNDLE_IDENTIFIER: app.mutls.ios.tests
         CODE_SIGN_STYLE: Automatic
 
   MTLSBrowserUITests:
@@ -100,7 +105,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: de.example.mtlsbrowser.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: app.mutls.ios.uitests
         CODE_SIGN_STYLE: Automatic
         TEST_TARGET_NAME: MTLSBrowser
 

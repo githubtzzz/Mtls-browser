@@ -13,7 +13,7 @@ struct LockView: View {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: 64))
                     .foregroundStyle(.tint)
-                Text("mTLS Browser")
+                Text(verbatim: "Mutls")
                     .font(.title2.bold())
                 if appLock.isLocked {
                     Text("Locked to protect your client certificates.")

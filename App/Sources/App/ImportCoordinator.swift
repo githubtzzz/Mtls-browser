@@ -36,7 +36,7 @@ final class ImportCoordinator {
     func requestCapacity(for limit: ProLimit) -> Bool {
         let existing: Int
         switch limit {
-        case .clientCertificates: existing = store.identities.count
+        case .clientCertificates: existing = store.softwareIdentities.count
         case .trustAnchors: existing = store.trustAnchors.count
         }
         if purchases.allowsAdding(limit, existing: existing) { return true }

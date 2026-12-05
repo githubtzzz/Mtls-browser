@@ -34,6 +34,8 @@ struct RootView: View {
                     browser.saveTabs()
                 case .active:
                     purchases.updateState()
+                    // Hardware keys may have been added in the smart card extension meanwhile.
+                    store.reload()
                     sync.syncNow()
                     updateExpiryReminders()
                     Task { await appLock.authenticate() }

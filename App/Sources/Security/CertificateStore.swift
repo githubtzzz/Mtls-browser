@@ -24,13 +24,17 @@ final class CertificateStore {
 
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let tokenIdentities: () -> [TokenIdentity]
     private static let freeIdentityKey = "freeIdentityFingerprint"
     private static let syncedNamesKey = "syncedIdentityNames"
     private static let freeAnchorKey = "freeAnchorFingerprint"
 
-    init(context: ModelContext, defaults: UserDefaults = .standard) {
+    /// - Parameter tokenIdentities: hardware identities (injectable for tests).
+    init(context: ModelContext, defaults: UserDefaults = .standard,
+         tokenIdentities: @escaping () -> [TokenIdentity] = TokenKeychain.identities) {
         self.context = context
         self.defaults = defaults
+        self.tokenIdentities = tokenIdentities
         preferredFreeIdentityID = defaults.string(forKey: Self.freeIdentityKey)
         preferredFreeAnchorID = defaults.string(forKey: Self.freeAnchorKey)
         reload()
@@ -38,9 +42,19 @@ final class CertificateStore {
 
     // MARK: - Free version
 
+    /// Identities stored in the app's keychain (not on a hardware token). Only these count
+    /// towards the free limit; hardware keys are a Pro feature.
+    var softwareIdentities: [ClientIdentity] {
+        identities.filter { !$0.isHardware }
+    }
+
+    var hardwareIdentities: [ClientIdentity] {
+        identities.filter(\.isHardware)
+    }
+
     /// The identity used without Pro.
     var freeIdentityID: String? {
-        FreeTierPolicy.freeChoice(identities.map { ($0.id, $0.importedAt) }, preferred: preferredFreeIdentityID)
+        FreeTierPolicy.freeChoice(softwareIdentities.map { ($0.id, $0.importedAt) }, preferred: preferredFreeIdentityID)
     }
 
     /// The custom CA used without Pro.
@@ -49,7 +63,7 @@ final class CertificateStore {
     }
 
     func isUsable(_ identity: ClientIdentity) -> Bool {
-        isUnlimited || identity.id == freeIdentityID
+        isUnlimited || (!identity.isHardware && identity.id == freeIdentityID)
     }
 
     func isUsable(_ anchor: TrustAnchor) -> Bool {
@@ -119,6 +133,22 @@ final class CertificateStore {
                                          importedAt: record.importedAt,
                                          isSynchronized: synchronizedDER.contains(certificate.der)))
         }
+        // Hardware tokens: listed while a smart card extension provides them; no metadata stored.
+        for token in tokenIdentities() {
+            var secCertificate: SecCertificate?
+            guard SecIdentityCopyCertificate(token.identity, &secCertificate) == errSecSuccess,
+                  let secCertificate,
+                  let certificate = try? X509Certificate(der: SecCertificateCopyData(secCertificate) as Data),
+                  seen.insert(certificate.fingerprint).inserted
+            else { continue }
+            loaded.append(ClientIdentity(identity: token.identity,
+                                         certificate: certificate,
+                                         displayName: certificate.subject.shortDisplay,
+                                         chain: [],
+                                         importedAt: .distantPast,
+                                         tokenID: token.tokenID))
+        }
+
         // Metadata without keychain item (e.g. restored backup on another device): drop it.
         for orphan in recordsByFingerprint.values {
             context.delete(orphan)
@@ -184,6 +214,7 @@ final class CertificateStore {
     }
 
     func rename(_ identity: ClientIdentity, to name: String) {
+        guard !identity.isHardware else { return }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         perform {
@@ -192,6 +223,7 @@ final class CertificateStore {
     }
 
     func delete(_ identity: ClientIdentity) {
+        guard !identity.isHardware else { return }
         perform {
             try IdentityKeychain.delete(identity.identity)
             if let record = try self.record(for: identity.id) {
@@ -206,6 +238,7 @@ final class CertificateStore {
 
     /// Pro: store this identity in the iCloud Keychain, or back on this device only.
     func setSynchronized(_ identity: ClientIdentity, _ synchronized: Bool) {
+        guard !identity.isHardware else { return }
         perform {
             try IdentityKeychain.setSynchronized(identity.identity, synchronized, label: identity.displayName)
         }

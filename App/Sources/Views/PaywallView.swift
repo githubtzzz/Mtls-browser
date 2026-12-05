@@ -79,6 +79,7 @@ struct PaywallView: View {
             Label("Profiles with separate cookies and certificates", systemImage: "person.2")
             Label("iCloud sync, optionally including keys", systemImage: "icloud")
             Label("Reminders before certificates expire", systemImage: "bell")
+            Label("YubiKey and other PIV smart cards", systemImage: "key.horizontal")
             Label("Future Pro features included at no extra cost", systemImage: "sparkles")
         }
         .frame(maxWidth: .infinity, alignment: .leading)

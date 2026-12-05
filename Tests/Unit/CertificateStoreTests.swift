@@ -4,13 +4,13 @@ import XCTest
 
 @MainActor
 final class CertificateStoreTests: XCTestCase {
-    private func makeStore() throws -> CertificateStore {
+    private func makeStore(tokens: @escaping () -> [TokenIdentity] = { [] }) throws -> CertificateStore {
         try Self.wipeKeychain()
         addTeardownBlock { try? Self.wipeKeychain() }
         let container = PersistenceSchema.makeContainer(inMemory: true)
         containers.append(container)
         let defaults = UserDefaults(suiteName: "store-\(UUID().uuidString)")!
-        return CertificateStore(context: container.mainContext, defaults: defaults)
+        return CertificateStore(context: container.mainContext, defaults: defaults, tokenIdentities: tokens)
     }
 
     /// Keeps the in-memory containers alive for the duration of a test.
@@ -119,6 +119,41 @@ final class CertificateStoreTests: XCTestCase {
         XCTAssertFalse(notified)
         XCTAssertEqual(store.identities.first?.displayName, "From iCloud")
         XCTAssertEqual(store.boundIdentity(forHost: "a.example.com")?.id, Fixtures.clientFingerprint)
+    }
+
+    func testHardwareTokenIdentities() throws {
+        // A PKCS#12 identity kept in memory stands in for a smart card identity.
+        let token = try XCTUnwrap(PKCS12Importer.parse(Fixtures.data("chain-client", "p12"),
+                                                      password: Fixtures.password).first)
+        let store = try makeStore(tokens: { [TokenIdentity(identity: token.identity, tokenID: "yubikey-1")] })
+        try store.importPKCS12(Fixtures.data("client", "p12"), password: Fixtures.password)
+
+        XCTAssertEqual(store.identities.count, 2)
+        let hardware = try XCTUnwrap(store.hardwareIdentities.first)
+        XCTAssertEqual(hardware.id, Fixtures.chainClientFingerprint)
+        XCTAssertEqual(hardware.tokenID, "yubikey-1")
+        XCTAssertEqual(store.softwareIdentities.map(\.id), [Fixtures.clientFingerprint])
+        XCTAssertNotNil(hardware.credential())
+
+        // Hardware keys are Pro and do not use up the free slot.
+        store.isUnlimited = false
+        XCTAssertFalse(store.isUsable(hardware))
+        XCTAssertEqual(store.usableIdentities.map(\.id), [Fixtures.clientFingerprint])
+        store.isUnlimited = true
+        XCTAssertNotNil(store.usableIdentity(withFingerprint: hardware.id))
+
+        // Managed by the smart card extension: no delete, rename or iCloud move.
+        store.delete(hardware)
+        store.rename(hardware, to: "Renamed")
+        store.setSynchronized(hardware, true)
+        XCTAssertEqual(store.hardwareIdentities.count, 1)
+        XCTAssertEqual(store.hardwareIdentities.first?.displayName, hardware.displayName)
+        XCTAssertFalse(store.hardwareIdentities.first?.isSynchronized ?? true)
+    }
+
+    func testTokenQueryNeverThrows() {
+        // On the simulator there is no smart card extension; the query must just return nothing.
+        XCTAssertNotNil(TokenKeychain.identities())
     }
 
     func testChainIsKept() throws {

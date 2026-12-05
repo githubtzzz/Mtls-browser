@@ -12,6 +12,10 @@ struct ClientIdentity: Identifiable {
     let importedAt: Date
     /// Stored in the iCloud Keychain instead of this device only (Pro, opt-in).
     var isSynchronized = false
+    /// Set for identities on a hardware token (YubiKey/PIV via CryptoTokenKit).
+    var tokenID: String?
+
+    var isHardware: Bool { tokenID != nil }
 
     var chainCertificates: [X509Certificate] {
         chain.compactMap { try? X509Certificate(der: SecCertificateCopyData($0) as Data) }

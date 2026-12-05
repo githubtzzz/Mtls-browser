@@ -19,11 +19,11 @@ struct CertificatesView: View {
                     }
                 }
                 Section {
-                    if store.identities.isEmpty {
+                    if store.softwareIdentities.isEmpty {
                         Text("No client certificates. Import a .p12 or .pfx file.")
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(store.identities) { identity in
+                    ForEach(store.softwareIdentities) { identity in
                         NavigationLink {
                             IdentityDetailView(identityID: identity.id)
                         } label: {
@@ -36,10 +36,12 @@ struct CertificatesView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Stored in this app's keychain on this device only. They are not synced or shared with other apps.")
                         if !purchases.isPro && store.lockedCount == 0 {
-                            Text("Free version: \(store.identities.count) of \(ProLimit.clientCertificates.freeAllowance) used.")
+                            Text("Free version: \(store.softwareIdentities.count) of \(ProLimit.clientCertificates.freeAllowance) used.")
                         }
                     }
                 }
+
+                HardwareKeysSection()
 
                 Section {
                     if store.trustAnchors.isEmpty {
@@ -147,6 +149,11 @@ struct IdentityRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
+                if identity.isHardware {
+                    Image(systemName: "key.horizontal.fill")
+                        .foregroundStyle(.tint)
+                        .accessibilityLabel(Text("Hardware key"))
+                }
                 Text(identity.displayName).font(.headline)
                 if locked { LockedBadge() }
             }
@@ -255,21 +262,31 @@ struct IdentityDetailView: View {
     var body: some View {
         if let identity = store.identity(withFingerprint: identityID) {
             Form {
-                if !store.isUsable(identity) {
+                if identity.isHardware {
+                    Section {
+                        Label("Stored on a hardware key", systemImage: "key.horizontal.fill")
+                    } footer: {
+                        Text("The private key stays on the YubiKey or smart card. Connect it or hold it to the NFC reader when a site asks for the certificate. Manage it in the app that provides the smart card extension, e.g. Yubico Authenticator.")
+                    }
+                } else if !store.isUsable(identity) {
                     Section {
                         Button("Use This Certificate in the Free Version") { store.useInFreeVersion(identity) }
                     } footer: {
                         Text("Without Pro only one client certificate is used. The one currently in use will be locked instead.")
                     }
                 }
-                Section("Name") {
-                    TextField("Name", text: $name)
-                        .onSubmit { store.rename(identity, to: name) }
-                        .submitLabel(.done)
+                if !identity.isHardware {
+                    Section("Name") {
+                        TextField("Name", text: $name)
+                            .onSubmit { store.rename(identity, to: name) }
+                            .submitLabel(.done)
+                    }
                 }
                 CertificateDetailsSection(certificate: identity.certificate,
                                           keySize: IdentityKeychain.keySizeInBits(of: identity.identity))
-                KeySyncSection(identity: identity)
+                if !identity.isHardware {
+                    KeySyncSection(identity: identity)
+                }
                 if !identity.chainCertificates.isEmpty {
                     Section("Certificate chain") {
                         ForEach(identity.chainCertificates, id: \.fingerprint) { certificate in
@@ -296,8 +313,10 @@ struct IdentityDetailView: View {
                 } footer: {
                     Text("Swipe to remove an assignment. You will be asked again on the next visit.")
                 }
-                Section {
-                    Button("Delete Certificate", role: .destructive) { confirmDelete = true }
+                if !identity.isHardware {
+                    Section {
+                        Button("Delete Certificate", role: .destructive) { confirmDelete = true }
+                    }
                 }
             }
             .navigationTitle(identity.displayName)

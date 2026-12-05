@@ -1,4 +1,4 @@
-# mTLS Browser (iOS)
+# Mutls – mTLS-Browser für iOS
 
 iOS-Browser mit **eigenem Speicher für Client-Zertifikate (mTLS)** – unabhängig von den systemweiten Profilen.
 
@@ -85,6 +85,7 @@ WebKit fragt für jede neue TLS-Verbindung (Hauptseite, Sub-Resources, XHR, Down
 | **Profile** | Jedes Profil hat einen eigenen `WKWebsiteDataStore(forIdentifier:)`, also eigene Cookies und Logins und getrennte TLS-Verbindungen. Optional gibt es ein festes Zertifikat pro Profil. Öffnen über „…“ → „Neuer Tab in Profil“. | `BrowserModel.swift`, `Views/ProViews.swift` |
 | **iCloud-Sync** | Synchronisiert Einstellungen, Regeln, Profile, gemerkte Zuordnungen und Zertifikatsnamen über iCloud Key-Value Storage. Der neueste Stand gewinnt; beim Einschalten werden beide Seiten zusammengeführt. Cookies werden nicht synchronisiert. | `Pro/SyncService.swift`, `Pro/SyncSnapshot.swift` |
 | **Schlüssel über iCloud-Schlüsselbund** | Pro Zertifikat einschaltbar: Die Identität wird mit `kSecAttrSynchronizable` und `WhenUnlocked` neu gespeichert, also Ende-zu-Ende-verschlüsselt von Apple. Ohne diesen Schalter verlässt kein Schlüssel das Gerät. | `IdentityKeychain.setSynchronized` |
+| **YubiKey / PIV-Smartcards** | Identitäten, die eine Smartcard-Erweiterung (z. B. Yubico Authenticator) über CryptoTokenKit bereitstellt, erscheinen unter „Hardware-Schlüssel“. Gelesen wird über die Schlüsselbund-Gruppe `com.apple.token`. Der private Schlüssel bleibt auf dem Token, signiert wird dort (USB-C/Lightning oder NFC). Hardware-Identitäten zählen nicht zur Gratis-Grenze, sind aber nur mit Pro nutzbar. | `Security/TokenKeychain.swift`, `Views/ProViews.swift` |
 | **Ablauf-Erinnerung** | Lokale Mitteilung 14 Tage vor Ablauf um 9 Uhr (bzw. 1 Tag vorher, falls das schon vorbei ist). | `Pro/ExpiryNotifier.swift` |
 
 Reihenfolge bei einer Zertifikatsanfrage: Profil-Zertifikat → genaueste Regel → gemerkte Zuordnung → Nachfrage. Ohne Pro greifen nur die gemerkten Zuordnungen und die Nachfrage. Profiltabs öffnen dann im Standardprofil.
@@ -100,11 +101,11 @@ Reihenfolge bei einer Zertifikatsanfrage: Profil-Zertifikat → genaueste Regel 
 - **TLS-Verbindungen werden wiederverwendet.** Nach „Anderes Zertifikat wählen“ kann eine bereits offene Verbindung noch das alte Zertifikat nutzen, bis sie geschlossen wird. Im Zweifel die App neu starten.
 - Der Python-Testserver schickt keine CA-Liste mit. In der Auswahl erscheinen dann alle Zertifikate als „passend“.
 - HTTP-Basic-Auth hat noch keinen eigenen Dialog.
-- **YubiKey/PIV** ist für eine spätere Version geplant: über CryptoTokenKit bzw. die Token-Schlüsselbund-Gruppe. Der Matcher arbeitet bereits auf `SecIdentity` und ist damit vorbereitet.
+- **YubiKey/PIV** braucht eine App mit Smartcard-Erweiterung (CryptoTokenKit), z. B. Yubico Authenticator. Mutls liest die Identitäten nur aus der Token-Schlüsselbund-Gruppe. Ohne echten Schlüssel ist das bisher nur mit einer simulierten Identität getestet.
 
 ## App Store (später)
 
 - Privacy Manifest (`PrivacyInfo.xcprivacy`) für die UserDefaults-Nutzung ergänzen
 - Datenschutzerklärung und App-Datenschutzangaben (es werden keine Daten erhoben)
 - Export-Compliance: Die App nutzt nur die Kryptografie des Systems, daher `ITSAppUsesNonExemptEncryption = NO` (bereits gesetzt)
-- App-Icon fehlt noch (`App/Resources/Assets.xcassets/AppIcon.appiconset`)
+- App-Icon (hell, dunkel, getönt) liegt in `App/Resources/Assets.xcassets/AppIcon.appiconset`; Quelle ist Logo-Konzept A „Zwei Ringe“

@@ -1,6 +1,6 @@
 import re, glob, json
 INT_EXPR = {"days", "added", "Int(status)", "request.others.count", "downloads.activeCount",
-           "store.identities.count", "store.trustAnchors.count",
+           "store.identities.count", "store.softwareIdentities.count", "store.trustAnchors.count",
            "ProLimit.clientCertificates.freeAllowance", "ProLimit.trustAnchors.freeAllowance", "$0"}
 pat = re.compile(r'(Text\(verbatim:\s*)?(?:\b(?:Text|CommandMenu|Button|Label|Toggle|TextField|SecureField|Section|LabeledContent|navigationTitle|Picker|ContentUnavailableView|confirmationDialog|LocalizedStringKey)\(\s*"((?:[^"\\]|\\.)*)"|String\(localized:\s*"((?:[^"\\]|\\.)*)")')
 

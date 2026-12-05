@@ -46,11 +46,11 @@ final class PurchaseManager {
     private static let trialKey = "proTrialStartedAt"
 
     nonisolated static var defaultProductID: String {
-        infoValue("MTLSProProductID") ?? (Bundle.main.bundleIdentifier ?? "de.example.mtlsbrowser") + ".pro"
+        infoValue("MTLSProProductID") ?? (Bundle.main.bundleIdentifier ?? "app.mutls.ios") + ".pro"
     }
 
     nonisolated static var defaultTrialProductID: String {
-        infoValue("MTLSTrialProductID") ?? (Bundle.main.bundleIdentifier ?? "de.example.mtlsbrowser") + ".trial7"
+        infoValue("MTLSTrialProductID") ?? (Bundle.main.bundleIdentifier ?? "app.mutls.ios") + ".trial7"
     }
 
     nonisolated private static func infoValue(_ key: String) -> String? {
