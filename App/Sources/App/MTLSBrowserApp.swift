@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct MTLSBrowserApp: App {
     @State private var environment = AppEnvironment(
-        inMemory: ProcessInfo.processInfo.arguments.contains("-uiTesting")
+        uiTesting: ProcessInfo.processInfo.arguments.contains("-uiTesting")
     )
 
     var body: some Scene {

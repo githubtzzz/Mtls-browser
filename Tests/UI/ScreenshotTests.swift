@@ -25,8 +25,12 @@ final class ScreenshotTests: XCTestCase {
 
     func testMainScreens() {
         let address = app.textFields["addressField"]
-        XCTAssertTrue(address.waitForExistence(timeout: 15))
+        let found = address.waitForExistence(timeout: 15)
         snapshot("01-start")
+        guard found else {
+            XCTFail("address field not found:\n\(app.debugDescription)")
+            return
+        }
 
         // Certificates sheet via the "…" menu
         app.buttons["Mehr"].firstMatch.tap()
@@ -69,9 +73,10 @@ final class ScreenshotTests: XCTestCase {
     func testLandscapeOnIPad() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(app.textFields["addressField"].waitForExistence(timeout: 15))
+        let found = app.textFields["addressField"].waitForExistence(timeout: 15)
         sleep(1)
         snapshot("07-landscape")
+        XCTAssertTrue(found)
         XCUIDevice.shared.orientation = .portrait
     }
 }

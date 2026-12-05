@@ -21,10 +21,11 @@ final class AppLock {
 
     @ObservationIgnored private var waiters: [CheckedContinuation<Void, Never>] = []
 
-    init() {
+    /// - Parameter forceDisabled: used for UI tests, where no passcode prompt can be answered.
+    init(forceDisabled: Bool = false) {
         let defaults = UserDefaults.standard
         defaults.register(defaults: [Self.enabledKey: true])
-        let enabled = defaults.bool(forKey: Self.enabledKey)
+        let enabled = !forceDisabled && defaults.bool(forKey: Self.enabledKey)
         isEnabled = enabled
         isLocked = enabled
     }

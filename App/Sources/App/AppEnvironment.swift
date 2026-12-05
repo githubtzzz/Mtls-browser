@@ -15,10 +15,11 @@ final class AppEnvironment {
     let browser: BrowserModel
     let importer: ImportCoordinator
 
-    init(inMemory: Bool = false) {
+    init(uiTesting: Bool = false) {
+        let inMemory = uiTesting
         container = PersistenceSchema.makeContainer(inMemory: inMemory)
         store = CertificateStore(context: container.mainContext)
-        appLock = AppLock()
+        appLock = AppLock(forceDisabled: uiTesting)
         prompts = CertificatePromptCenter()
         authHandler = AuthenticationHandler(store: store, prompts: prompts, appLock: appLock)
         downloads = DownloadManager(authHandler: authHandler)

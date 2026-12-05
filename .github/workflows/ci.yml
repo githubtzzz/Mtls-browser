@@ -65,6 +65,15 @@ jobs:
           mkdir -p screenshots
           xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
           ls -la screenshots
+          cat screenshots/manifest.json 2>/dev/null || true
+          # Print downscaled screenshots into the log (base64) so they can be inspected without artifact access.
+          for f in screenshots/*.png; do
+            [ -e "$f" ] || continue
+            sips -s format jpeg -s formatOptions 60 -Z 900 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "=====BEGIN-SCREENSHOT $(basename "${f%.png}.jpg")"
+            base64 -i "${f%.png}.jpg" | fold -w 4000
+            echo "=====END-SCREENSHOT"
+          done
 
       - name: Upload screenshots
         if: always()
