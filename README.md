@@ -96,6 +96,17 @@ Reihenfolge bei einer Zertifikatsanfrage: Profil-Zertifikat → genaueste Regel 
 
 **Für Gerätebuilds:** Das Projekt enthält die iCloud-Berechtigung (Key-Value Storage). Mit automatischer Signierung legt Xcode die Fähigkeit selbst an. Sonst im Developer-Portal „iCloud“ für die App-ID aktivieren.
 
+## Mac (Apple Silicon)
+
+- Die iOS-App läuft ohne Umbau als **„Designed for iPad“-App** auf Macs mit Apple-Chip. In Xcode das Ziel „My Mac (Designed for iPad)“ wählen.
+- Im Mac App Store erscheint sie, solange in App Store Connect unter „Preise und Verfügbarkeit“ die Verfügbarkeit auf Apple-Silicon-Macs eingeschaltet ist.
+- Der Pro-Kauf gilt automatisch auch auf dem Mac.
+- Mac-spezifisch über `Platform.isMac`:
+  - Download-Hinweis mit „Kopie sichern“ (Finder statt Dateien-App),
+  - YubiKey-Texte ohne NFC und mit dem Hinweis auf die eingebaute PIV-Unterstützung von macOS.
+- Ungeprüft: Ob macOS-Smartcards (PIV) für eine iPad-App auf dem Mac über `com.apple.token` sichtbar sind.
+- Intel-Macs werden nicht unterstützt. Dafür wäre Mac Catalyst nötig.
+
 ## Bekannte Einschränkungen
 
 - **TLS-Verbindungen werden wiederverwendet.** Nach „Anderes Zertifikat wählen“ kann eine bereits offene Verbindung noch das alte Zertifikat nutzen, bis sie geschlossen wird. Im Zweifel die App neu starten.

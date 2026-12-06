@@ -266,7 +266,11 @@ struct IdentityDetailView: View {
                     Section {
                         Label("Stored on a hardware key", systemImage: "key.horizontal.fill")
                     } footer: {
-                        Text("The private key stays on the YubiKey or smart card. Connect it or hold it to the NFC reader when a site asks for the certificate. Manage it in the app that provides the smart card extension, e.g. Yubico Authenticator.")
+                        if Platform.isMac {
+                            Text("The private key stays on the YubiKey or smart card. Connect it when a site asks for the certificate.")
+                        } else {
+                            Text("The private key stays on the YubiKey or smart card. Connect it or hold it to the NFC reader when a site asks for the certificate. Manage it in the app that provides the smart card extension, e.g. Yubico Authenticator.")
+                        }
                     }
                 } else if !store.isUsable(identity) {
                     Section {

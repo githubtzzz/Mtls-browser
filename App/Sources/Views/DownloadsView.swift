@@ -23,7 +23,11 @@ struct DownloadsView: View {
                 }
                 Section {
                 } footer: {
-                    Text("Downloaded files are also available in the Files app under “On My iPhone/iPad” → “Mutls” → “Downloads”.")
+                    if Platform.isMac {
+                        Text("To keep a download, use “Save a Copy” and choose a folder in the Finder.")
+                    } else {
+                        Text("Downloaded files are also available in the Files app under “On My iPhone/iPad” → “Mutls” → “Downloads”.")
+                    }
                 }
             }
             .navigationTitle("Downloads")
@@ -71,6 +75,9 @@ private struct DownloadRow: View {
                     Button("Import") { importer.handle(url: url) }
                         .buttonStyle(.bordered)
                 }
+                Button { FileExporter.saveCopy(of: url) } label: { Image(systemName: "square.and.arrow.down") }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text("Save a Copy"))
                 ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }
                     .buttonStyle(.borderless)
             }

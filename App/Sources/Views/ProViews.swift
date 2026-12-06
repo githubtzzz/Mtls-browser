@@ -510,7 +510,11 @@ struct HardwareKeysSection: View {
                 if !purchases.isPro { ProBadge() }
             }
         } footer: {
-            Text("Use a YubiKey or another PIV smart card: install an app with a smart card extension, e.g. Yubico Authenticator, and make the key's certificates available to other apps there. They then appear here. The private key never leaves the hardware key.")
+            if Platform.isMac {
+                Text("Connect a YubiKey or another PIV smart card. macOS supports PIV smart cards out of the box; their certificates then appear here. The private key never leaves the hardware key.")
+            } else {
+                Text("Use a YubiKey or another PIV smart card: install an app with a smart card extension, e.g. Yubico Authenticator, and make the key's certificates available to other apps there. They then appear here. The private key never leaves the hardware key.")
+            }
         }
     }
 }

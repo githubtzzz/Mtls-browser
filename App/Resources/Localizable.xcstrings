@@ -481,6 +481,16 @@
         }
       }
     },
+    "Connect a YubiKey or another PIV smart card. macOS supports PIV smart cards out of the box; their certificates then appear here. The private key never leaves the hardware key.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schließe einen YubiKey oder eine andere PIV-Smartcard an. macOS unterstützt PIV-Smartcards von Haus aus; ihre Zertifikate erscheinen dann hier. Der private Schlüssel verlässt den Hardware-Schlüssel nie."
+          }
+        }
+      }
+    },
     "Connection": {
       "localizations": {
         "de": {
@@ -1681,6 +1691,16 @@
         }
       }
     },
+    "Save a Copy": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopie sichern"
+          }
+        }
+      }
+    },
     "Search engine": {
       "localizations": {
         "de": {
@@ -2081,6 +2101,16 @@
         }
       }
     },
+    "The private key stays on the YubiKey or smart card. Connect it when a site asks for the certificate.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der private Schlüssel bleibt auf dem YubiKey bzw. der Smartcard. Schließe ihn an, wenn eine Seite das Zertifikat anfordert."
+          }
+        }
+      }
+    },
     "The purchase could not be verified.": {
       "localizations": {
         "de": {
@@ -2177,6 +2207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nur diese Sitzung"
+          }
+        }
+      }
+    },
+    "To keep a download, use “Save a Copy” and choose a folder in the Finder.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um einen Download zu behalten, wähle „Kopie sichern“ und einen Ordner im Finder."
           }
         }
       }
