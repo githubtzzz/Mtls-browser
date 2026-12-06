@@ -13,6 +13,11 @@ struct RootView: View {
 
     @State private var overlay = OverlayWindow()
     @State private var importController: UIViewController?
+    /// True from entering the background until the app is active again. The privacy
+    /// cover follows this instead of `.inactive`: AutoFill, passkey and Face ID sheets
+    /// make the scene inactive mid-touch, and adding a window then crashes UIKit's
+    /// gesture handling.
+    @State private var wasInBackground = false
 
     var body: some View {
         BrowserView()
@@ -30,9 +35,11 @@ struct RootView: View {
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .background:
+                    wasInBackground = true
                     appLock.lock()
                     browser.saveTabs()
                 case .active:
+                    wasInBackground = false
                     purchases.updateState()
                     // Hardware keys may have been added in the smart card extension meanwhile.
                     store.reload()
@@ -61,7 +68,7 @@ struct RootView: View {
     }
 
     private func updateOverlay() {
-        let cover = appLock.isLocked || scenePhase != .active
+        let cover = appLock.isLocked || wasInBackground
         if cover {
             if !overlay.isVisible {
                 overlay.show(LockView().environment(appLock))
