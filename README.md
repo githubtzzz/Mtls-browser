@@ -103,7 +103,27 @@ Reihenfolge bei einer Zertifikatsanfrage: Profil-Zertifikat → genaueste Regel 
 - HTTP-Basic-Auth hat noch keinen eigenen Dialog.
 - **YubiKey/PIV** braucht eine App mit Smartcard-Erweiterung (CryptoTokenKit), z. B. Yubico Authenticator. Mutls liest die Identitäten nur aus der Token-Schlüsselbund-Gruppe. Ohne echten Schlüssel ist das bisher nur mit einer simulierten Identität getestet.
 
-## App Store (später)
+## App Store
+
+- **App Store Connect:** App „Mutls“ (Apple-ID 6843738337), In-App-Käufe `app.mutls.ios.pro` (14,99 €, Familienfreigabe) und `app.mutls.ios.trial7` (0 €), interne TestFlight-Gruppe „Intern“.
+- Die Beschreibung eines In-App-Kaufs darf höchstens 55 Zeichen lang sein.
+
+### Build hochladen (TestFlight)
+
+```bash
+export TEAM_ID=…  ASC_KEY_ID=…  ASC_ISSUER_ID=…
+export ASC_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8   # Standardwert
+tools/release/upload.sh
+```
+
+- Das Skript erzeugt das Projekt, archiviert mit der Build-Nummer `JJJJMMTTHHMM` (oder `BUILD_NUMBER`) und lädt per API-Schlüssel hoch. `build/ExportOptions.plist` enthält die Team-ID und liegt deshalb im ignorierten Ordner `build/`.
+- **Signierung:** Mit einem API-Schlüssel fragt Xcodes automatische Export-Signierung nach Cloud-verwalteten Distributionszertifikaten. Darauf haben API-Schlüssel keinen Zugriff („Cloud signing permission error“, HTTP 403). Deshalb signiert das Skript den Export standardmäßig manuell. Einmalig nötig sind:
+  - ein Zertifikat „Apple Distribution“ im Anmelde-Schlüsselbund,
+  - das App-Store-Profil „Mutls App Store“ für `app.mutls.ios`, installiert unter `~/Library/MobileDevice/Provisioning Profiles`. Beides lässt sich per API anlegen (`POST /v1/certificates`, `POST /v1/profiles`) oder im Developer-Portal. Das Profil enthält iCloud (Key-Value Storage); nach einer neuen Fähigkeit muss es neu erzeugt werden.
+- Andere Profile mit `PROFILE_NAME=…`, automatische Signierung mit `SIGNING=automatic` (nur mit Zugriff auf Cloud-Signierung).
+- Die Verarbeitung dauert danach etwa 5–30 Minuten. Interne Tester sehen den Build anschließend in der TestFlight-App.
+
+### Noch offen
 
 - Privacy Manifest liegt in `App/Resources/PrivacyInfo.xcprivacy` (kein Tracking, keine erhobenen Daten; UserDefaults CA92.1, Datei-Zeitstempel C617.1 für die Download-Liste)
 - Datenschutzerklärung und App-Datenschutzangaben (es werden keine Daten erhoben)

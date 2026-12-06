@@ -43,7 +43,8 @@ final class X509CertificateTests: XCTestCase {
     }
 
     func testUTCTimePivot() throws {
-        let calendar = Calendar(identifier: .gregorian)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!  // UTCTime is UTC; local zones shift the year
         let before = try DERReader.parse(Data(DERBuilder.tlv(DERTag.utcTime, Array("491231235959Z".utf8))))
         let after = try DERReader.parse(Data(DERBuilder.tlv(DERTag.utcTime, Array("500101000000Z".utf8))))
         XCTAssertEqual(calendar.component(.year, from: try DERReader.time(before)), 2049)
