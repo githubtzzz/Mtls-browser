@@ -105,7 +105,7 @@ Reihenfolge bei einer Zertifikatsanfrage: Profil-Zertifikat → genaueste Regel 
 
 ## App Store (später)
 
-- Privacy Manifest (`PrivacyInfo.xcprivacy`) für die UserDefaults-Nutzung ergänzen
+- Privacy Manifest liegt in `App/Resources/PrivacyInfo.xcprivacy` (kein Tracking, keine erhobenen Daten; UserDefaults CA92.1, Datei-Zeitstempel C617.1 für die Download-Liste)
 - Datenschutzerklärung und App-Datenschutzangaben (es werden keine Daten erhoben)
 - Export-Compliance: Die App nutzt nur die Kryptografie des Systems, daher `ITSAppUsesNonExemptEncryption = NO` (bereits gesetzt)
 - App-Icon (hell, dunkel, getönt) liegt in `App/Resources/Assets.xcassets/AppIcon.appiconset`; Quelle ist Logo-Konzept A „Zwei Ringe“
