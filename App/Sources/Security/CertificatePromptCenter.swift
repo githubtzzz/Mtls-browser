@@ -30,8 +30,10 @@ final class CertificatePromptCenter {
         }
     }
 
-    func resolve(_ decision: CertificateDecision) {
-        guard let request = current else { return }
+    /// - Parameter requestID: the request the answer belongs to; a late or repeated
+    ///   answer from an already dismissed picker is ignored.
+    func resolve(_ decision: CertificateDecision, for requestID: UUID? = nil) {
+        guard let request = current, requestID == nil || requestID == request.id else { return }
         current = nil
         request.continuation.resume(returning: decision)
         presentNextIfIdle()

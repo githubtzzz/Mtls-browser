@@ -76,11 +76,13 @@ struct RootView: View {
         var controller: UIViewController?
         let picker = CertificatePickerView(request: request) { decision in
             controller?.dismiss(animated: true)
-            prompts.resolve(decision)
+            controller = nil
+            prompts.resolve(decision, for: request.id)
         }
         controller = ModalPresenter.present(picker, modal: true)
         if controller == nil {
-            prompts.resolve(.cancel)
+            // Resolve after this update pass instead of re-entering onChange.
+            Task { @MainActor in prompts.resolve(.cancel, for: request.id) }
         }
     }
 

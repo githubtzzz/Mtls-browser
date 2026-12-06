@@ -71,29 +71,39 @@ final class BrowserTab: NSObject, Identifiable {
     private func observeWebView() {
         observations = [
             webView.observe(\.title, options: [.initial, .new]) { [weak self] webView, _ in
-                MainActor.assumeIsolated { self?.title = webView.title ?? "" }
+                Self.onMain { self?.title = webView.title ?? "" }
             },
             webView.observe(\.url, options: [.initial, .new]) { [weak self] webView, _ in
-                MainActor.assumeIsolated {
+                Self.onMain {
                     if let url = webView.url { self?.url = url }
                 }
             },
             webView.observe(\.canGoBack, options: [.initial, .new]) { [weak self] webView, _ in
-                MainActor.assumeIsolated { self?.canGoBack = webView.canGoBack }
+                Self.onMain { self?.canGoBack = webView.canGoBack }
             },
             webView.observe(\.canGoForward, options: [.initial, .new]) { [weak self] webView, _ in
-                MainActor.assumeIsolated { self?.canGoForward = webView.canGoForward }
+                Self.onMain { self?.canGoForward = webView.canGoForward }
             },
             webView.observe(\.isLoading, options: [.initial, .new]) { [weak self] webView, _ in
-                MainActor.assumeIsolated { self?.isLoading = webView.isLoading }
+                Self.onMain { self?.isLoading = webView.isLoading }
             },
             webView.observe(\.estimatedProgress, options: [.initial, .new]) { [weak self] webView, _ in
-                MainActor.assumeIsolated { self?.progress = webView.estimatedProgress }
+                Self.onMain { self?.progress = webView.estimatedProgress }
             },
             webView.observe(\.hasOnlySecureContent, options: [.initial, .new]) { [weak self] webView, _ in
-                MainActor.assumeIsolated { self?.hasOnlySecureContent = webView.hasOnlySecureContent }
+                Self.onMain { self?.hasOnlySecureContent = webView.hasOnlySecureContent }
             },
         ]
+    }
+
+    /// KVO normally fires on the main thread; if WebKit ever reports from elsewhere,
+    /// hop over instead of trapping in `MainActor.assumeIsolated`.
+    private nonisolated static func onMain(_ body: @escaping @MainActor () -> Void) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated(body)
+        } else {
+            DispatchQueue.main.async { MainActor.assumeIsolated(body) }
+        }
     }
 
     private func handle(_ error: Error) {
@@ -217,7 +227,7 @@ extension BrowserTab: WKUIDelegate {
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
         Task { @MainActor in
-            await DialogPresenter.alert(title: frame.request.url?.host, message: message)
+            await DialogPresenter.alert(title: frame.securityOrigin.host, message: message)
             completionHandler()
         }
     }
@@ -225,7 +235,7 @@ extension BrowserTab: WKUIDelegate {
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         Task { @MainActor in
-            completionHandler(await DialogPresenter.confirm(title: frame.request.url?.host, message: message))
+            completionHandler(await DialogPresenter.confirm(title: frame.securityOrigin.host, message: message))
         }
     }
 
@@ -233,7 +243,7 @@ extension BrowserTab: WKUIDelegate {
                  defaultText: String?, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping (String?) -> Void) {
         Task { @MainActor in
-            completionHandler(await DialogPresenter.prompt(title: frame.request.url?.host, message: prompt,
+            completionHandler(await DialogPresenter.prompt(title: frame.securityOrigin.host, message: prompt,
                                                            defaultText: defaultText))
         }
     }

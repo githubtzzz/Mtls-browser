@@ -195,4 +195,32 @@ final class AuthenticationHandlerTests: XCTestCase {
         let results = await [first, second]
         XCTAssertEqual(results, [.noCertificate, .cancel])
     }
+
+    func testStaleAnswerDoesNotResolveNextRequest() async throws {
+        let center = CertificatePromptCenter()
+        async let first = center.ask(hostKey: "grafana.example", matching: [], others: [])
+        for _ in 0..<100 where center.current == nil { await Task.yield() }
+        let firstRequest = try XCTUnwrap(center.current)
+        center.resolve(.noCertificate, for: firstRequest.id)
+        _ = await first
+
+        async let second = center.ask(hostKey: "auth.example", matching: [], others: [])
+        for _ in 0..<100 where center.current == nil { await Task.yield() }
+        let secondRequest = try XCTUnwrap(center.current)
+        // A second tap in the first (already dismissed) picker must be ignored.
+        center.resolve(.cancel, for: firstRequest.id)
+        XCTAssertEqual(center.current?.id, secondRequest.id)
+        center.resolve(.noCertificate, for: secondRequest.id)
+        let result = await second
+        XCTAssertEqual(result, .noCertificate)
+    }
+
+    func testResumeOnceIgnoresSecondResult() async {
+        let value = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            let once = ResumeOnce(continuation)
+            once.resume(true)
+            once.resume(false)
+        }
+        XCTAssertTrue(value)
+    }
 }

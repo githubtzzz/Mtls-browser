@@ -161,15 +161,35 @@ enum ServerTrustEvaluator {
             return false
         }
         return await withCheckedContinuation { continuation in
-            let queue = DispatchQueue.global(qos: .userInitiated)
+            // Resume exactly once: a double resume of a checked continuation traps.
+            let once = ResumeOnce(continuation)
+            let queue = DispatchQueue(label: "app.mutls.trust-evaluation")
             queue.async {
                 let status = SecTrustEvaluateAsyncWithError(trust, queue) { _, trusted, _ in
-                    continuation.resume(returning: trusted)
+                    once.resume(trusted)
                 }
                 if status != errSecSuccess {
-                    continuation.resume(returning: false)
+                    once.resume(false)
                 }
             }
         }
+    }
+}
+
+/// Thread-safe wrapper that forwards only the first result to a continuation.
+final class ResumeOnce<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Value, Never>?
+
+    init(_ continuation: CheckedContinuation<Value, Never>) {
+        self.continuation = continuation
+    }
+
+    func resume(_ value: Value) {
+        lock.lock()
+        let pending = continuation
+        continuation = nil
+        lock.unlock()
+        pending?.resume(returning: value)
     }
 }
