@@ -45,6 +45,7 @@ final class BrowserModel {
         configuration.allowsInlineMediaPlayback = true
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.defaultWebpagePreferences.preferredContentMode = .recommended
+        WebCompatibility.install(into: configuration.userContentController)
         return configuration
     }
 
