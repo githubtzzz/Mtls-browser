@@ -9,6 +9,8 @@ import WebKit
 final class BrowserModel {
     private static let savedTabsKey = "savedTabURLs"
     private static let savedTabProfilesKey = "savedTabProfiles"
+    /// Set while a launch is young; still set at the next launch means the app crashed early.
+    private static let launchInProgressKey = "launchInProgress"
     private static let historyRetention: TimeInterval = 90 * 24 * 60 * 60
 
     private(set) var tabs: [BrowserTab] = []
@@ -29,8 +31,21 @@ final class BrowserModel {
         self.settings = settings
         self.siteConfig = siteConfig
         self.context = context
-        restoreTabs()
+        // Crash-loop guard: if the previous launch died within its first seconds, a restored
+        // tab is the likely trigger, so start with an empty tab instead.
+        let defaults = UserDefaults.standard
+        let crashedEarly = defaults.bool(forKey: Self.launchInProgressKey)
+        defaults.set(true, forKey: Self.launchInProgressKey)
+        restoreTabs(skip: crashedEarly)
         pruneHistory()
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(15))
+            Self.markLaunchStable()
+        }
+    }
+
+    private static func markLaunchStable() {
+        UserDefaults.standard.set(false, forKey: launchInProgressKey)
     }
 
     var selectedTab: BrowserTab? {
@@ -126,14 +141,16 @@ final class BrowserModel {
     }
 
     func saveTabs() {
+        // Going to the background is a normal end of a launch, not a crash.
+        Self.markLaunchStable()
         let saved = settings.restoreTabs ? tabs.filter { $0.url != nil } : []
         UserDefaults.standard.set(saved.compactMap { $0.url?.absoluteString }, forKey: Self.savedTabsKey)
         UserDefaults.standard.set(saved.map { $0.profileID?.uuidString ?? "" }, forKey: Self.savedTabProfilesKey)
     }
 
-    private func restoreTabs() {
+    private func restoreTabs(skip: Bool) {
         let defaults = UserDefaults.standard
-        let urls = settings.restoreTabs ? (defaults.stringArray(forKey: Self.savedTabsKey) ?? []) : []
+        let urls = settings.restoreTabs && !skip ? (defaults.stringArray(forKey: Self.savedTabsKey) ?? []) : []
         let profiles = defaults.stringArray(forKey: Self.savedTabProfilesKey) ?? []
         var restored = 0
         for (index, string) in urls.enumerated() {
